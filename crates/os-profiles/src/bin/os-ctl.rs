@@ -19,7 +19,7 @@ use anyhow::{bail, Result};
 use os_profiles::control::{default_socket_path, field, send, Reply};
 use os_profiles::version;
 
-const USAGE: &str = "uso: os-ctl [--socket <path>] stato | profilo <cartella|stato> [frame <n>] | dolby <on|off> | uscite | uscita auto | uscita <node.name>… | sincronia <on|off> | versione";
+const USAGE: &str = "usage: os-ctl [--socket <path>] stato | profilo <folder|state> [frame <n>] | dolby <on|off> | uscite | uscita auto | uscita <node.name>… | sincronia <on|off> | versione";
 
 fn main() -> Result<()> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
@@ -36,16 +36,16 @@ fn main() -> Result<()> {
         _ => None,
     };
     if args.is_empty() {
-        bail!("manca il comando");
+        bail!("missing command");
     }
     if args == ["versione"] {
         // Non serve il nodo: la versione di os-ctl c'è sempre, quella del nodo se risponde.
         println!("os-ctl {}", version::describe());
         let node = socket.map(Ok).unwrap_or_else(default_socket_path).and_then(|s| send(&s, "stato"));
         match node {
-            Ok(Reply::Ok(s)) => println!("nodo {} (commit {})", field(&s, "versione").unwrap_or("senza versione (build precedente)"), field(&s, "commit").unwrap_or("?")),
-            Ok(Reply::Error(e)) => println!("nodo: errore {e}"),
-            Err(_) => println!("nodo: non in esecuzione"),
+            Ok(Reply::Ok(s)) => println!("node {} (commit {})", field(&s, "versione").unwrap_or("unversioned (older build)"), field(&s, "commit").unwrap_or("?")),
+            Ok(Reply::Error(e)) => println!("node: error {e}"),
+            Err(_) => println!("node: not running"),
         }
         return Ok(());
     }

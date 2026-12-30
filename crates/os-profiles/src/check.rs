@@ -23,7 +23,7 @@ pub struct Report {
 }
 
 fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> Result<()> {
-    for e in std::fs::read_dir(dir).with_context(|| format!("cartella {}", dir.display()))? {
+    for e in std::fs::read_dir(dir).with_context(|| format!("folder {}", dir.display()))? {
         let p = e?.path();
         if p.is_dir() {
             walk(&p, out)?;
@@ -42,7 +42,7 @@ fn check_file(path: &Path) -> Result<Option<Vec<u8>>> {
     let decoded = Decoded::decode(key, strip_header(&data)?)?;
     let again = with_header(&decoded.encode());
     if again != data {
-        anyhow::bail!("ricodificato diverso ({} byte contro {})", again.len(), data.len());
+        anyhow::bail!("re-encoded differently ({} bytes vs {})", again.len(), data.len());
     }
     Ok(Some(data))
 }
@@ -79,7 +79,7 @@ pub fn check_tree(roots: &[PathBuf]) -> Result<Report> {
             for (name, bytes) in ctx.capture_files(&ep) {
                 let path = dir.join(&name);
                 if std::fs::read(&path)? != bytes {
-                    anyhow::bail!("{name} rigenerato diverso");
+                    anyhow::bail!("{name} regenerated differently");
                 }
             }
             Ok(())

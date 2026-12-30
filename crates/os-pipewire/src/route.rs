@@ -163,7 +163,7 @@ impl Router {
                 // Valore JSON: { "name": "<node.name>" }.
                 self.default_sink = value.and_then(|v| v.split('"').nth(3)).map(str::to_string);
                 if self.verbose {
-                    eprintln!("[instradamento] sink di default: {}", self.default_sink.as_deref().unwrap_or("-"));
+                    eprintln!("[routing] default sink: {}", self.default_sink.as_deref().unwrap_or("-"));
                 }
                 let ids: Vec<u32> = self.streams.keys().copied().collect();
                 ids.into_iter().for_each(|id| self.evaluate(id));
@@ -204,10 +204,10 @@ impl Router {
         md.set_property(id, "target.object", value.as_ref().map(|_| "Spa:String"), value.as_deref());
         if self.verbose {
             eprintln!(
-                "[instradamento] flusso {id} ({}, {} canali): {}",
+                "[routing] stream {id} ({}, {} channels): {}",
                 s.name,
                 s.channels.map_or("?".into(), |c| c.to_string()),
-                value.as_deref().map_or("segue il default".to_string(), |v| format!("→ {v}"))
+                value.as_deref().map_or("follows the default".to_string(), |v| format!("→ {v}"))
             );
         }
         if let Some(s) = self.streams.get_mut(&id) {

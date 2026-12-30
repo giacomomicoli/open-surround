@@ -90,7 +90,7 @@ impl Module {
         // SAFETY: contesto valido per tutta la vita del nodo; il modulo è distrutto prima di esso.
         let ptr = unsafe { pw_sys::pw_context_load_module(context, MODULE.as_ptr(), c_args.as_ptr(), std::ptr::null_mut()) };
         if ptr.is_null() {
-            bail!("caricamento di {} fallito: {}", MODULE.to_string_lossy(), std::io::Error::last_os_error());
+            bail!("loading {} failed: {}", MODULE.to_string_lossy(), std::io::Error::last_os_error());
         }
         let mut hooked = Box::new(Hooked { hook: unsafe { std::mem::zeroed() }, alive: Cell::new(true) });
         let data = &mut *hooked as *mut Hooked as *mut c_void;
@@ -197,10 +197,10 @@ impl Destination {
             .register();
         {
             let mut d = rc.borrow_mut();
-            d.describe_choice("uscita di partenza");
+            d.describe_choice("initial output");
             d.reconcile();
             if let Some((_, e)) = &d.failed {
-                eprintln!("[uscita] {e}");
+                eprintln!("[output] {e}");
             }
         }
         (rc, listener)
@@ -220,7 +220,7 @@ impl Destination {
     pub fn set_devices(&mut self, names: &[String]) -> Result<()> {
         for n in names {
             if self.is_own(n) {
-                bail!("{n}: è un sink di open-surround");
+                bail!("{n}: is an open-surround sink");
             }
         }
         let devices = names.iter().map(|n| Output::new(n.as_str(), self.description_of(n))).collect();
@@ -240,7 +240,7 @@ impl Destination {
     /// e uno che si è distrutto da solo va ricaricato.
     pub fn tick(&mut self) {
         if self.active.as_ref().is_some_and(|m| !m.alive()) {
-            eprintln!("[uscita] il sink combinato {} non c'è più: lo ricarico", self.names.combined);
+            eprintln!("[output] combined sink {} is gone: reloading it", self.names.combined);
         }
         if self.pending.is_some() || self.active.as_ref().is_some_and(|m| !m.alive()) {
             self.reconcile();
@@ -248,7 +248,7 @@ impl Destination {
         if let Some(m) = self.pending.as_mut() {
             if !m.late_reported && m.loaded.elapsed() > LATE {
                 m.late_reported = true;
-                eprintln!("[uscita] il sink combinato non è pronto dopo {} s: l'uscita resta dov'è", LATE.as_secs());
+                eprintln!("[output] combined sink not ready after {} s: output stays where it is", LATE.as_secs());
             }
         }
     }
@@ -271,25 +271,25 @@ impl Destination {
             self.reconcile();
             bail!(e);
         }
-        self.describe_choice("uscita");
+        self.describe_choice("output");
         Ok(())
     }
 
     fn describe_choice(&self, what: &str) {
         let how = match self.choice.routing() {
             Routing::Auto => match &self.args_target {
-                Some(t) => format!("automatica (--target {t})"),
-                None => "automatica (decide il sistema)".to_string(),
+                Some(t) => format!("automatic (--target {t})"),
+                None => "automatic (system decides)".to_string(),
             },
             Routing::Single(d) => format!("{} ({})", d.name, d.description),
             Routing::Combined { devices, sync } => format!(
-                "combinata {} su {}, sincronia {}",
+                "combined {} on {}, sync {}",
                 self.names.combined,
                 devices.iter().map(|d| d.name.as_str()).collect::<Vec<_>>().join(" "),
                 os_profiles::control::on_off(sync)
             ),
         };
-        eprintln!("[uscita] {what}: {how}");
+        eprintln!("[output] {what}: {how}");
     }
 
     fn is_own(&self, name: &str) -> bool {
@@ -361,7 +361,7 @@ impl Destination {
             match Module::load(self.context, &members, path, &args) {
                 Ok(m) => {
                     if self.verbose {
-                        eprintln!("[uscita] modulo combinato caricato: {args}");
+                        eprintln!("[output] combine module loaded: {args}");
                     }
                     self.pending = Some(m);
                 }
@@ -379,7 +379,7 @@ impl Destination {
             let node = new.as_ref().and_then(|m| m.node);
             let old = std::mem::replace(&mut self.active, new);
             drop(old);
-            eprintln!("[uscita] sink combinato {} pronto (nodo {}): l'uscita va lì", self.names.combined, node.map_or("?".into(), |n| n.to_string()));
+            eprintln!("[output] combined sink {} ready (node {}): output goes there", self.names.combined, node.map_or("?".into(), |n| n.to_string()));
         }
     }
 
@@ -387,7 +387,7 @@ impl Destination {
         if self.active.is_some() || self.pending.is_some() {
             self.pending = None;
             self.active = None;
-            eprintln!("[uscita] sink combinato {} tolto", self.names.combined);
+            eprintln!("[output] combined sink {} removed", self.names.combined);
         }
     }
 
@@ -405,7 +405,7 @@ impl Destination {
         }
         md.set_property(id, "target.object", self.wanted.as_ref().map(|_| "Spa:String"), self.wanted.as_deref());
         if self.verbose {
-            eprintln!("[uscita] target.object dell'uscita (nodo {id}) nei metadati: {}", self.wanted.as_deref().unwrap_or("tolto"));
+            eprintln!("[output] output target.object (node {id}) in metadata: {}", self.wanted.as_deref().unwrap_or("tolto"));
         }
         self.written = self.wanted.clone();
     }

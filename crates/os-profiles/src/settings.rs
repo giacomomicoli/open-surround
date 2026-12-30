@@ -97,7 +97,7 @@ impl FromStr for Kind {
         Kind::ALL
             .into_iter()
             .find(|k| k.name() == s)
-            .with_context(|| format!("profilo sconosciuto: {s} (gaming, film, music, voice, custom1-3)"))
+            .with_context(|| format!("unknown profile: {s} (gaming, film, music, voice, custom1-3)"))
     }
 }
 
@@ -199,9 +199,9 @@ impl Settings {
     /// (l'app non mostra i preset con la modalità accesa).
     pub fn set_ieq(&mut self, ieq: Ieq) -> Result<()> {
         match &mut self.profiles[self.active.index()] {
-            Profile::Gaming { .. } if self.performance => bail!("gaming: preset IEQ con la Modalità performance accesa"),
+            Profile::Gaming { .. } if self.performance => bail!("gaming: IEQ preset with Performance mode on"),
             Profile::Gaming { ieq: i } | Profile::Film { ieq: i } | Profile::Music { ieq: i } => *i = ieq,
-            _ => bail!("{}: nessun preset IEQ", self.active),
+            _ => bail!("{}: no IEQ preset", self.active),
         }
         Ok(())
     }
@@ -209,7 +209,7 @@ impl Settings {
     /// Modalità performance (solo Gaming).
     pub fn set_performance(&mut self, on: bool) -> Result<()> {
         if self.active != Kind::Gaming {
-            bail!("{}: la Modalità performance è solo di gaming", self.active);
+            bail!("{}: Performance mode is for gaming only", self.active);
         }
         self.performance = on;
         Ok(())
@@ -218,7 +218,7 @@ impl Settings {
     fn custom_mut(&mut self) -> Result<&mut Custom> {
         match &mut self.profiles[self.active.index()] {
             Profile::Custom { settings, .. } => Ok(settings),
-            _ => bail!("{}: non è un Personalizzato", self.active),
+            _ => bail!("{}: not a Custom profile", self.active),
         }
     }
 
@@ -238,7 +238,7 @@ impl Settings {
     /// nell'app. Restituisce il valore impostato.
     pub fn set_geq(&mut self, band: usize, value: i32) -> Result<i32> {
         let c = self.custom_mut()?;
-        let slot = c.geq.get_mut(band).with_context(|| format!("banda del GEQ {band} (0-9)"))?;
+        let slot = c.geq.get_mut(band).with_context(|| format!("GEQ band {band} (0-9)"))?;
         *slot = value.clamp(-GEQ_RANGE, GEQ_RANGE);
         Ok(*slot)
     }
@@ -274,7 +274,7 @@ impl Settings {
         match std::fs::read_to_string(path) {
             Ok(text) => Settings::from_json(&text).with_context(|| format!("{}", path.display())),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Settings::default()),
-            Err(e) => Err(e).with_context(|| format!("lettura di {}", path.display())),
+            Err(e) => Err(e).with_context(|| format!("reading {}", path.display())),
         }
     }
 
@@ -282,10 +282,10 @@ impl Settings {
     /// chi lo legge nello stesso momento (il nodo) vede il vecchio o il nuovo, mai metà.
     pub fn save(&self, path: &Path) -> Result<()> {
         if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
-            std::fs::create_dir_all(dir).with_context(|| format!("creazione di {}", dir.display()))?;
+            std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
         }
         let tmp = path.with_extension("json.tmp");
-        std::fs::write(&tmp, self.to_json()).with_context(|| format!("scrittura di {}", tmp.display()))?;
+        std::fs::write(&tmp, self.to_json()).with_context(|| format!("writing {}", tmp.display()))?;
         std::fs::rename(&tmp, path).with_context(|| format!("{} → {}", tmp.display(), path.display()))
     }
 
@@ -307,9 +307,9 @@ impl Settings {
     }
 
     pub fn from_json(text: &str) -> Result<Settings> {
-        let file: File = serde_json::from_str(text).context("JSON delle impostazioni")?;
+        let file: File = serde_json::from_str(text).context("settings JSON")?;
         if file.version != VERSION {
-            bail!("versione {} delle impostazioni, attesa {VERSION}", file.version);
+            bail!("settings version {}, expected {VERSION}", file.version);
         }
         let outputs = Choice::new(file.outputs, file.outputs_sync.unwrap_or(true)).context("outputs")?;
         let mut s = Settings { active: file.active.parse()?, performance: file.gaming_performance, dolby: file.dolby, outputs, ..Settings::default() };
@@ -318,7 +318,7 @@ impl Settings {
             let p: Profile = text.parse()?;
             let i = Kind::of(&p).index();
             if std::mem::replace(&mut seen[i], true) {
-                bail!("profilo ripetuto: {text}");
+                bail!("repeated profile: {text}");
             }
             s.profiles[i] = p;
         }
@@ -369,11 +369,11 @@ fn is_acceso(on: &bool) -> bool {
 pub fn default_path() -> Result<PathBuf> {
     let var = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
     let base = if cfg!(windows) {
-        var("APPDATA").context("APPDATA non impostata")?
+        var("APPDATA").context("APPDATA not set")?
     } else {
         match var("XDG_CONFIG_HOME") {
             Some(d) => d,
-            None => var("HOME").context("né XDG_CONFIG_HOME né HOME impostate")?.join(".config"),
+            None => var("HOME").context("neither XDG_CONFIG_HOME nor HOME is set")?.join(".config"),
         }
     };
     Ok(base.join("open-surround").join("settings.json"))

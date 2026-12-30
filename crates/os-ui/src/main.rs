@@ -1,21 +1,21 @@
-//! os-ui: la finestra di open-surround con gli stessi controlli di Dolby Access (fase 6, doc
-//! 12.15, passo L3).
+//! os-ui: the open-surround window, with the same controls as Dolby Access (phase 6, doc
+//! 12.15, step L3).
 //!
-//! Lo stato è un [`Settings`] del modello: a ogni cambio la finestra salva il file delle
-//! impostazioni e manda al nodo `os-pipewire` il comando `profilo <stato>` sul socket di
-//! controllo; ogni 2 s chiede `stato` al nodo e lo mostra. Al primo contatto con il nodo, se il
-//! suo profilo è diverso da quello delle impostazioni, gli manda quello delle impostazioni.
+//! The state is a [`Settings`] from the model: on every change the window saves the settings file
+//! and sends `os-pipewire` the command `profilo <stato>` on the control socket; every 2 s it asks
+//! the node for `stato` and shows it. On first contact, if the node's profile differs from the
+//! settings, the window sends it the one from the settings.
 //!
-//! Uso:
-//!   os-ui [opzioni]
-//!     --settings <file>   file delle impostazioni (default ~/.config/open-surround/settings.json)
-//!     --socket <path>     socket del nodo (default $XDG_RUNTIME_DIR/open-surround/control.sock)
-//!   All'avvio controlla gli aggiornamenti al più una volta al giorno (si disattiva dalla
-//!   finestra; doc 12.15, "Aggiornamenti").
-//!   Per le prove:
-//!     --select <profilo>  profilo attivo all'avvio (gaming, film, …, custom3), senza salvare
-//!     --page uscita       parte dalla pagina "Uscita" (doc 12.18)
-//!     --snapshot <f.ppm>  salva un'immagine della finestra dopo l'avvio ed esce
+//! Usage:
+//!   os-ui [options]
+//!     --settings <file>   settings file (default ~/.config/open-surround/settings.json)
+//!     --socket <path>     node socket (default $XDG_RUNTIME_DIR/open-surround/control.sock)
+//!   At startup it checks for updates at most once a day (can be turned off in the
+//!   window; doc 12.15, "Updates").
+//!   For testing:
+//!     --select <profile>  active profile at startup (gaming, film, …, custom3), without saving
+//!     --page uscita       start on the output page (doc 12.18)
+//!     --snapshot <f.ppm>  save an image of the window after startup and exit
 
 // Su Windows, nella build release (quella del pacchetto), niente console accanto alla finestra.
 // In debug resta, per vedere i messaggi.
@@ -63,7 +63,7 @@ impl Args {
         let mut a = Args { settings: default_path()?, socket: control::default_socket_path()?, select: None, page: 0, snapshot: None };
         let mut it = std::env::args().skip(1);
         while let Some(flag) = it.next() {
-            let mut val = || it.next().with_context(|| format!("manca il valore di {flag}"));
+            let mut val = || it.next().with_context(|| format!("missing value for {flag}"));
             match flag.as_str() {
                 "--settings" => a.settings = val()?.into(),
                 "--socket" => a.socket = val()?.into(),
@@ -72,7 +72,7 @@ impl Args {
                     a.page = match val()?.as_str() {
                         "profili" => 0,
                         "uscita" => 1,
-                        p => bail!("--page: profili o uscita, non {p}"),
+                        p => bail!("--page: profili or uscita, not {p}"),
                     }
                 }
                 "--snapshot" => a.snapshot = Some(val()?.into()),
@@ -81,7 +81,7 @@ impl Args {
                     eprintln!("{}", usage.join("\n"));
                     std::process::exit(0);
                 }
-                _ => bail!("opzione sconosciuta: {flag} (vedi --help)"),
+                _ => bail!("unknown option: {flag} (see --help)"),
             }
         }
         Ok(a)
@@ -161,8 +161,8 @@ fn refresh_outputs(ui: &AppWindow, app: &App, rebuild: bool) {
         // fondo alla finestra al posto di quello del nodo.
         ui.set_outputs_copies(true);
         ui.set_outputs_summary(view::copies_summary(saved).into());
-        let main = app.copies.main_name().map_or("nessuna uscita predefinita".to_string(), |n| n.to_string());
-        ui.set_outputs_main(format!("Principale: {main}").into());
+        let main = app.copies.main_name().map_or("no default output".to_string(), |n| n.to_string());
+        ui.set_outputs_main(format!("Main: {main}").into());
         let (ok, text) = view::copies_status(saved, app.copies.status.as_ref(), os_mirror::status::now_unix(), &app.copies.problem);
         ui.set_node_ok(ok);
         ui.set_node_status(text.into());
@@ -179,11 +179,11 @@ fn refresh_outputs(ui: &AppWindow, app: &App, rebuild: bool) {
 #[cfg(not(windows))]
 fn linux_outputs_note(app: &App) -> &'static str {
     if !app.connected {
-        "Il nodo non è in esecuzione: l'elenco dei dispositivi presenti non è disponibile. La scelta si salva e vale al suo avvio."
+        "The node is not running: the list of present devices is unavailable. Your choice is saved and applies when it starts."
     } else if app.outputs_known == Some(false) {
-        "Il nodo in esecuzione non conosce la scelta delle uscite: va aggiornato e riavviato (systemctl --user restart open-surround)."
+        "The running node does not support output selection: update and restart it (systemctl --user restart open-surround)."
     } else if app.outputs_mismatch {
-        "Il nodo usa un'altra uscita, cambiata da fuori della finestra: una modifica qui la sostituisce."
+        "The node is using another output, changed outside this window: a change here replaces it."
     } else {
         ""
     }
@@ -304,7 +304,7 @@ fn main() -> Result<()> {
     let args = Args::parse()?;
     let (settings, error) = match Settings::load(&args.settings) {
         Ok(s) => (s, String::new()),
-        Err(e) => (Settings::default(), format!("Impostazioni illeggibili, uso i default: {e:#}")),
+        Err(e) => (Settings::default(), format!("Unreadable settings, using defaults: {e:#}")),
     };
     let mut settings = settings;
     if let Some(k) = args.select {
@@ -345,7 +345,7 @@ fn main() -> Result<()> {
         Timer::single_shot(Duration::from_millis(1500), move || {
             if let Some(ui) = weak.upgrade() {
                 if let Err(e) = snapshot(&ui, &path) {
-                    eprintln!("istantanea: {e:#}");
+                    eprintln!("snapshot: {e:#}");
                 }
             }
             let _ = slint::quit_event_loop();
@@ -395,7 +395,7 @@ fn wire_updates(ui: &AppWindow, up: &Rc<RefCell<Updater>>) {
     ui.on_check_updates(move || {
         if let Some(ui) = weak.upgrade() {
             ui.set_update_error(false);
-            ui.set_update_message("Cerco aggiornamenti…".into());
+            ui.set_update_message("Checking for updates…".into());
         }
         u.borrow_mut().start_check(true);
     });
@@ -410,7 +410,7 @@ fn wire_updates(ui: &AppWindow, up: &Rc<RefCell<Updater>>) {
             _ => {
                 show_dll(&ui, &u, &state, true);
                 ui.set_update_error(true);
-                ui.set_update_message(if state == os_update::dll::DllState::Mancante { "Aggiornamento bloccato: manca il DLL." } else { "Serve una conferma: il DLL installato non è una versione verificata." }.into());
+                ui.set_update_message(if state == os_update::dll::DllState::Mancante { "Update blocked: the DLL is missing." } else { "Confirmation needed: the installed DLL is not a verified version." }.into());
             }
         }
     });
@@ -443,7 +443,7 @@ fn start_apply(ui: &AppWindow, u: &mut Updater, accept_unknown_dll: bool) {
     ui.set_dll_confirm(false);
     ui.set_update_busy(true);
     ui.set_update_error(false);
-    ui.set_update_message("Avvio l'aggiornamento…".into());
+    ui.set_update_message("Starting the update…".into());
     u.start_apply(accept_unknown_dll);
 }
 
@@ -472,17 +472,17 @@ fn handle_messages(ui: &AppWindow, up: &Rc<RefCell<Updater>>) {
                     None if manual => {
                         ui.set_update_banner(false);
                         ui.set_update_error(false);
-                        ui.set_update_message(format!("Nessun aggiornamento: {} è l'ultima versione.", r.ultima).into());
+                        ui.set_update_message(format!("No update: {} is the latest version.", r.ultima).into());
                     }
                     None => {}
                 }
                 u.report = Some(r);
             }
             Msg::Checked { result: Err(e), manual } => {
-                eprintln!("controllo degli aggiornamenti: {e}");
+                eprintln!("update check: {e}");
                 if manual {
                     ui.set_update_error(true);
-                    ui.set_update_message(format!("Controllo non riuscito: {e}").into());
+                    ui.set_update_message(format!("Check failed: {e}").into());
                 }
             }
             Msg::Progress(line) => ui.set_update_message(update::progress_text(&line).into()),
@@ -490,7 +490,7 @@ fn handle_messages(ui: &AppWindow, up: &Rc<RefCell<Updater>>) {
                 u.busy = false;
                 ui.set_update_banner(false);
                 ui.set_update_error(false);
-                ui.set_update_message("Aggiornamento installato: riapro la finestra…".into());
+                ui.set_update_message("Update installed: reopening the window…".into());
                 let exe = u.installed_ui();
                 Timer::single_shot(Duration::from_millis(1200), move || relaunch(&exe));
             }
@@ -502,14 +502,14 @@ fn handle_messages(ui: &AppWindow, up: &Rc<RefCell<Updater>>) {
                     3 => {
                         let st = os_update::dll::DllState::Mancante;
                         show_dll(ui, &u, &st, true);
-                        ui.set_update_message("Aggiornamento bloccato: manca il DLL.".into());
+                        ui.set_update_message("Update blocked: the DLL is missing.".into());
                     }
                     4 => {
                         let st = u.dll_state();
                         show_dll(ui, &u, &st, true);
-                        ui.set_update_message("Serve una conferma: il DLL installato non è una versione verificata.".into());
+                        ui.set_update_message("Confirmation needed: the installed DLL is not a verified version.".into());
                     }
-                    _ => ui.set_update_message(format!("Aggiornamento non riuscito: {error}").into()),
+                    _ => ui.set_update_message(format!("Update failed: {error}").into()),
                 }
             }
             Msg::DllPicked(Ok(None)) => {}
@@ -518,14 +518,14 @@ fn handle_messages(ui: &AppWindow, up: &Rc<RefCell<Updater>>) {
                 show_dll(ui, &u, &state, updating);
                 ui.set_update_error(false);
                 let what = match &state {
-                    os_update::dll::DllState::Verificato { versione, .. } => format!("{versione}, verificato"),
-                    _ => "versione non verificata".into(),
+                    os_update::dll::DllState::Verificato { versione, .. } => format!("{versione}, verified"),
+                    _ => "unverified version".into(),
                 };
-                ui.set_update_message(format!("DLL copiato in {} ({what}). Se il servizio è attivo: systemctl --user restart open-surround", u.paths.dll().display()).into());
+                ui.set_update_message(format!("DLL copied to {} ({what}). If the service is running: systemctl --user restart open-surround", u.paths.dll().display()).into());
             }
             Msg::DllPicked(Err(e)) => {
                 ui.set_update_error(true);
-                ui.set_update_message(format!("DLL non copiato: {e}").into());
+                ui.set_update_message(format!("DLL not copied: {e}").into());
             }
         }
     }
@@ -536,7 +536,7 @@ fn handle_messages(ui: &AppWindow, up: &Rc<RefCell<Updater>>) {
 fn relaunch(exe: &Path) {
     use std::os::unix::process::CommandExt;
     let err = std::process::Command::new(exe).args(std::env::args_os().skip(1)).exec();
-    eprintln!("riapertura di {}: {err}", exe.display());
+    eprintln!("reopening {}: {err}", exe.display());
     let _ = slint::quit_event_loop();
 }
 
@@ -548,7 +548,7 @@ fn snapshot(ui: &AppWindow, path: &Path) -> Result<()> {
         out.extend_from_slice(&[px.r, px.g, px.b]);
     }
     std::fs::write(path, out).with_context(|| path.display().to_string())?;
-    eprintln!("istantanea {}x{} in {}", buf.width(), buf.height(), path.display());
+    eprintln!("snapshot {}x{} to {}", buf.width(), buf.height(), path.display());
     Ok(())
 }
 
@@ -580,7 +580,7 @@ mod clic {
         one(ui, label).invoke_accessible_default_action();
     }
 
-    const PRESETS: [&str; 4] = ["Dettagliato", "Equilibrato", "Caldo", "Non attivo"];
+    const PRESETS: [&str; 4] = ["Detailed", "Balanced", "Warm", "Off"];
 
     fn selected_presets(ui: &AppWindow) -> Vec<&'static str> {
         PRESETS.into_iter().filter(|p| checked(ui, p)).collect()
@@ -597,56 +597,56 @@ mod clic {
 
         // Film (default Non attivo): Caldo, poi Dettagliato → un solo preset acceso.
         select(Kind::Film);
-        assert_eq!(selected_presets(&ui), ["Non attivo"]);
-        click(&ui, "Caldo");
-        assert_eq!(selected_presets(&ui), ["Caldo"]);
-        click(&ui, "Dettagliato");
-        assert_eq!(selected_presets(&ui), ["Dettagliato"]);
+        assert_eq!(selected_presets(&ui), ["Off"]);
+        click(&ui, "Warm");
+        assert_eq!(selected_presets(&ui), ["Warm"]);
+        click(&ui, "Detailed");
+        assert_eq!(selected_presets(&ui), ["Detailed"]);
         // Musica (default Equilibrato), poi di nuovo Film: ognuno con il suo preset.
         select(Kind::Music);
-        assert_eq!(selected_presets(&ui), ["Equilibrato"]);
+        assert_eq!(selected_presets(&ui), ["Balanced"]);
         select(Kind::Film);
-        assert_eq!(selected_presets(&ui), ["Dettagliato"]);
+        assert_eq!(selected_presets(&ui), ["Detailed"]);
         assert_eq!(app.borrow().settings.active(), Profile::Film { ieq: Ieq::Detailed });
 
         // Gaming: Modalità performance accesa → nessun preset; spenta → i preset, uno solo.
         select(Kind::Gaming);
-        assert!(checked(&ui, "Modalità performance"));
+        assert!(checked(&ui, "Performance mode"));
         assert_eq!(selected_presets(&ui), Vec::<&str>::new());
-        click(&ui, "Modalità performance");
+        click(&ui, "Performance mode");
         assert!(!app.borrow().settings.performance());
-        click(&ui, "Caldo");
-        assert_eq!(selected_presets(&ui), ["Caldo"]);
-        click(&ui, "Modalità performance");
-        assert!(checked(&ui, "Modalità performance") && app.borrow().settings.performance());
+        click(&ui, "Warm");
+        assert_eq!(selected_presets(&ui), ["Warm"]);
+        click(&ui, "Performance mode");
+        assert!(checked(&ui, "Performance mode") && app.borrow().settings.performance());
 
         // Person. 1: virtualizzatore spento e slider dei 32 Hz a −145; Person. 2 ha i suoi
         // valori (default), e tornando a Person. 1 si ritrovano quelli di prima.
         select(Kind::Custom1);
-        click(&ui, "Virtualizzatore surround");
-        assert!(!checked(&ui, "Virtualizzatore surround"));
+        click(&ui, "Surround virtualizer");
+        assert!(!checked(&ui, "Surround virtualizer"));
         one(&ui, "32 Hz").set_accessible_value("-145");
         assert_eq!(app.borrow().settings.custom().unwrap().geq[0], -145);
         select(Kind::Custom2);
-        assert!(checked(&ui, "Virtualizzatore surround"), "Person. 2: virtualizzatore del suo profilo");
+        assert!(checked(&ui, "Surround virtualizer"), "Person. 2: virtualizzatore del suo profilo");
         assert_eq!(one(&ui, "32 Hz").accessible_value().unwrap().parse::<f32>().unwrap(), 0.0, "Person. 2: slider del suo profilo");
         select(Kind::Custom1);
-        assert!(!checked(&ui, "Virtualizzatore surround"));
+        assert!(!checked(&ui, "Surround virtualizer"));
         assert_eq!(one(&ui, "32 Hz").accessible_value().unwrap().parse::<f32>().unwrap(), -145.0);
         // "Predefinito" riporta anche lo slider a 0.
         ui.invoke_reset();
-        assert!(checked(&ui, "Virtualizzatore surround"));
+        assert!(checked(&ui, "Surround virtualizer"));
         assert_eq!(one(&ui, "32 Hz").accessible_value().unwrap().parse::<f32>().unwrap(), 0.0);
 
         // Interruttore generale: spento e riacceso, i profili non cambiano.
-        assert!(checked(&ui, "Elaborazione Dolby"));
-        click(&ui, "Elaborazione Dolby");
-        assert!(!checked(&ui, "Elaborazione Dolby") && !app.borrow().settings.dolby());
+        assert!(checked(&ui, "Dolby processing"));
+        click(&ui, "Dolby processing");
+        assert!(!checked(&ui, "Dolby processing") && !app.borrow().settings.dolby());
         assert!(!Settings::load(&dir.join("settings.json")).unwrap().dolby());
         select(Kind::Film);
-        assert!(!checked(&ui, "Elaborazione Dolby"), "l'interruttore non dipende dal profilo");
-        assert_eq!(selected_presets(&ui), ["Dettagliato"]);
-        click(&ui, "Elaborazione Dolby");
+        assert!(!checked(&ui, "Dolby processing"), "l'interruttore non dipende dal profilo");
+        assert_eq!(selected_presets(&ui), ["Detailed"]);
+        click(&ui, "Dolby processing");
         assert!(app.borrow().settings.dolby());
 
         // Tutto è finito nel file, che il nodo legge al riavvio.
@@ -675,12 +675,12 @@ mod clic {
         let ui = build(&app).unwrap();
         ui.show().unwrap();
         assert!(ui.get_outputs_copies());
-        assert_eq!(ui.get_outputs_main(), "Principale: Cuffie");
-        assert_eq!(ui.get_outputs_summary(), "Solo il principale");
-        click(&ui, "Uscita: Solo il principale");
+        assert_eq!(ui.get_outputs_main(), "Main: Cuffie");
+        assert_eq!(ui.get_outputs_summary(), "Main output only");
+        click(&ui, "Output: Main output only");
         assert_eq!(ui.get_page(), 1);
         assert_eq!(ElementHandle::find_by_accessible_label(&ui, "Cuffie").count(), 0, "il principale non si spunta");
-        assert_eq!(ElementHandle::find_by_accessible_label(&ui, "Sincronia fra i dispositivi").count(), 0, "niente sincronia su Windows");
+        assert_eq!(ElementHandle::find_by_accessible_label(&ui, "Sync between devices").count(), 0, "niente sincronia su Windows");
         click(&ui, "Uscita ottica");
         assert!(checked(&ui, "Uscita ottica") && !checked(&ui, "Monitor 2"));
         assert_eq!(ui.get_outputs_summary(), "+ Uscita ottica");
@@ -689,10 +689,10 @@ mod clic {
         // Il processo di fondo non c'è accanto all'eseguibile delle prove: la riga in fondo lo dice.
         assert!(!ui.get_node_ok());
         click(&ui, "Monitor 2");
-        assert_eq!(ui.get_outputs_summary(), "+ 2 dispositivi");
+        assert_eq!(ui.get_outputs_summary(), "+ 2 devices");
         click(&ui, "Uscita ottica");
         click(&ui, "Monitor 2");
-        assert_eq!(ui.get_outputs_summary(), "Solo il principale");
+        assert_eq!(ui.get_outputs_summary(), "Main output only");
         assert!(ui.get_node_ok(), "senza copie va tutto bene");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -710,8 +710,8 @@ mod clic {
         app.borrow_mut().listing = Some(Listing::new(&Choice::default(), &[hdmi.clone(), spdif.clone()]));
         let ui = build(&app).unwrap();
         ui.show().unwrap();
-        assert_eq!(ui.get_outputs_summary(), "Automatica");
-        click(&ui, "Uscita: Automatica");
+        assert_eq!(ui.get_outputs_summary(), "Automatic");
+        click(&ui, "Output: Automatic");
         assert_eq!(ui.get_page(), 1, "la voce Uscita apre la sua pagina");
 
         // Una casella: quel dispositivo, salvato; la voce a sinistra lo dice.
@@ -724,9 +724,9 @@ mod clic {
         click(&ui, "S/PDIF");
         assert!(checked(&ui, "Monitor") && checked(&ui, "S/PDIF"));
         assert!(ui.get_outputs_combined());
-        assert_eq!(ui.get_outputs_summary(), "2 dispositivi insieme");
-        assert!(checked(&ui, "Sincronia fra i dispositivi"));
-        click(&ui, "Sincronia fra i dispositivi");
+        assert_eq!(ui.get_outputs_summary(), "2 devices together");
+        assert!(checked(&ui, "Sync between devices"));
+        click(&ui, "Sync between devices");
         assert!(!app.borrow().settings.outputs().sync());
         let saved = Settings::load(&dir.join("settings.json")).unwrap();
         assert_eq!(saved.outputs().devices().len(), 2);

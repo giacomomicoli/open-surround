@@ -8,7 +8,7 @@ export struct Band {
     value: float, // 1/16 dB, −192 … 192
 }
 
-// Una riga della sezione "Uscita" (doc 12.18).
+// Una riga della sezione "Output" (doc 12.18).
 export struct OutputRow {
     name: string,
     description: string,
@@ -101,7 +101,7 @@ export component AppWindow inherits Window {
     in property <bool> node-ok;
     in property <string> error;
 
-    // Pagina a destra: 0 i controlli del profilo attivo, 1 la sezione "Uscita".
+    // Pagina a destra: 0 i controlli del profilo attivo, 1 la sezione "Output".
     in-out property <int> page;
     // Uscita (doc 12.18): dispositivi presenti e scelti, sincronia (vale con due o più).
     in property <[OutputRow]> outputs;
@@ -124,7 +124,7 @@ export component AppWindow inherits Window {
     in property <bool> update-banner;
     in property <string> update-title;
     in property <string> update-notes;
-    // 0 nessun pulsante, 1 "Aggiorna" (installazione da una release), 2 link alla release
+    // 0 nessun pulsante, 1 "Update" (installazione da una release), 2 link alla release
     in property <int> update-action;
     in property <bool> update-busy;
     in property <string> update-message;
@@ -162,13 +162,13 @@ export component AppWindow inherits Window {
                 padding: 12px;
                 spacing: 4px;
                 Switch {
-                    text: "Elaborazione Dolby";
+                    text: "Dolby processing";
                     checked <=> root.dolby;
                     toggled => { root.set-dolby(root.dolby); }
                 }
                 Rectangle { height: 8px; }
                 Text {
-                    text: "Profili";
+                    text: "Profiles";
                     font-size: 12px;
                     color: Palette.foreground;
                     opacity: 0.7;
@@ -183,14 +183,14 @@ export component AppWindow inherits Window {
                 }
                 Rectangle { }
                 Text {
-                    text: "Uscita";
+                    text: "Output";
                     font-size: 12px;
                     color: Palette.foreground;
                     opacity: 0.7;
                 }
                 ProfileButton {
                     text: root.outputs-summary;
-                    label: "Uscita: " + root.outputs-summary;
+                    label: "Output: " + root.outputs-summary;
                     selected: root.page == 1;
                     clicked => { root.page = 1; }
                 }
@@ -209,7 +209,7 @@ export component AppWindow inherits Window {
                 border-color: Palette.accent-background;
                 background: Palette.alternate-background;
                 accessible-role: groupbox;
-                accessible-label: "Aggiornamento disponibile";
+                accessible-label: "Update available";
                 vertical-stretch: 0;
                 VerticalLayout {
                     alignment: start;
@@ -225,12 +225,12 @@ export component AppWindow inherits Window {
                             horizontal-stretch: 1;
                         }
                         if root.update-action == 1: Button {
-                            text: "Aggiorna";
+                            text: "Update";
                             enabled: !root.update-busy && root.dll-level != 2;
                             clicked => { root.apply-update(); }
                         }
                         if root.update-action == 2: Button {
-                            text: "Apri la pagina della release";
+                            text: "Open the release page";
                             clicked => { root.open-release(); }
                         }
                     }
@@ -255,7 +255,7 @@ export component AppWindow inherits Window {
                 border-width: 1px;
                 border-color: root.dll-level == 2 ? #c0392b : #d68910;
                 accessible-role: groupbox;
-                accessible-label: "Avviso sul DLL";
+                accessible-label: "DLL warning";
                 vertical-stretch: 0;
                 HorizontalLayout {
                     padding: 10px;
@@ -271,12 +271,12 @@ export component AppWindow inherits Window {
                         spacing: 4px;
                         alignment: center;
                         Button {
-                            text: "Scegli il DLL…";
+                            text: "Choose the DLL…";
                             enabled: !root.update-busy;
                             clicked => { root.pick-dll(); }
                         }
                         if root.dll-confirm: Button {
-                            text: "Aggiorna comunque";
+                            text: "Update anyway";
                             enabled: !root.update-busy;
                             clicked => { root.confirm-update(); }
                         }
@@ -296,24 +296,24 @@ export component AppWindow inherits Window {
                     }
                     Rectangle { }
                     if root.active != 3: Button {
-                        text: "Predefinito";
+                        text: "Default";
                         clicked => { root.reset(); }
                     }
                 }
 
                 if root.active == 0: Switch {
-                    text: "Modalità performance";
+                    text: "Performance mode";
                     checked <=> root.performance;
                     toggled => { root.set-performance(root.performance); }
                 }
 
                 if root.active <= 2: GroupBox {
-                    title: "Equalizzatore intelligente";
+                    title: "Intelligent equalizer";
                     enabled: root.has-ieq;
                     vertical-stretch: 0;
                     HorizontalLayout {
                         spacing: 8px;
-                        for name[i] in ["Dettagliato", "Equilibrato", "Caldo", "Non attivo"]: PresetButton {
+                        for name[i] in ["Detailed", "Balanced", "Warm", "Off"]: PresetButton {
                             text: name;
                             selected: root.has-ieq && i == root.ieq;
                             active: root.has-ieq;
@@ -323,26 +323,26 @@ export component AppWindow inherits Window {
                 }
 
                 if root.active == 3: Text {
-                    text: "Il profilo Voce non ha impostazioni.";
+                    text: "The Voice profile has no settings.";
                     opacity: 0.7;
                 }
 
                 if root.custom: HorizontalLayout {
                     spacing: 24px;
                     Switch {
-                        text: "Virtualizzatore surround";
+                        text: "Surround virtualizer";
                         checked <=> root.virtualizer;
                         toggled => { root.set-virtualizer(root.virtualizer); }
                     }
                     Switch {
-                        text: "Livellatore del volume";
+                        text: "Volume leveler";
                         checked <=> root.leveler;
                         toggled => { root.set-leveler(root.leveler); }
                     }
                 }
 
                 if root.custom: GroupBox {
-                    title: "Equalizzatore grafico (±12 dB)";
+                    title: "Graphic equalizer (±12 dB)";
                     vertical-stretch: 1;
                     HorizontalLayout {
                         spacing: 4px;
@@ -378,14 +378,14 @@ export component AppWindow inherits Window {
                 spacing: 14px;
                 vertical-stretch: 1;
                 Text {
-                    text: "Uscita";
+                    text: "Output";
                     font-size: 22px;
                     font-weight: 600;
                 }
                 Text {
                     text: root.outputs-copies
-                        ? "Dolby Access elabora l'audio sull'uscita predefinita di Windows, che suona sempre. I dispositivi spuntati ricevono una copia di quell'audio, già con Dolby: tieni spento l'audio spaziale su di loro. La copia arriva qualche decina di ms dopo, e include anche i suoni di sistema."
-                        : "I dispositivi su cui suona open-surround. Nessuno spuntato: decide il sistema. Uno: sempre quello. Due o più: tutti insieme, con Dolby su ognuno.";
+                        ? "Dolby Access processes audio on the Windows default output, which always plays. Checked devices get a copy of that audio, already with Dolby: keep spatial audio off on them. The copy arrives a few tens of ms later, and also includes system sounds."
+                        : "The devices open-surround plays on. None checked: the system decides. One: always that one. Two or more: all together, with Dolby on each.";
                     font-size: 12px;
                     wrap: word-wrap;
                     opacity: 0.8;
@@ -397,7 +397,7 @@ export component AppWindow inherits Window {
                     wrap: word-wrap;
                 }
                 GroupBox {
-                    title: root.outputs-copies ? "Copia anche su" : "Dispositivi";
+                    title: root.outputs-copies ? "Also copy to" : "Devices";
                     vertical-stretch: 1;
                     // Con molti dispositivi l'elenco scorre.
                     if root.outputs.length > 0: ListView {
@@ -419,20 +419,20 @@ export component AppWindow inherits Window {
                         }
                     }
                     if root.outputs.length == 0: Text {
-                        text: "Nessun dispositivo da mostrare.";
+                        text: "No devices to show.";
                         font-size: 12px;
                         opacity: 0.7;
                         vertical-alignment: top;
                     }
                 }
                 if !root.outputs-copies: Switch {
-                    text: "Sincronia fra i dispositivi";
+                    text: "Sync between devices";
                     enabled: root.outputs-combined;
                     checked <=> root.outputs-sync;
                     toggled => { root.set-outputs-sync(root.outputs-sync); }
                 }
                 if !root.outputs-copies: Text {
-                    text: "Con due o più dispositivi. Accesa, i più veloci aspettano il più lento (il Bluetooth): l'audio resta a tempo con i video. Spenta, ognuno ha il suo ritardo: meglio per i giochi sulle cuffie con il filo.";
+                    text: "With two or more devices. On: the faster ones wait for the slowest (Bluetooth), so audio stays in time with video. Off: each has its own delay, better for games on wired headphones.";
                     font-size: 12px;
                     wrap: word-wrap;
                     opacity: 0.7;
@@ -480,12 +480,12 @@ export component AppWindow inherits Window {
                 }
                 Rectangle { }
                 if root.updates-here: CheckBox {
-                    text: "Controlla all'avvio";
+                    text: "Check at startup";
                     checked <=> root.auto-check;
                     toggled => { root.set-auto-check(root.auto-check); }
                 }
                 if root.updates-here: Button {
-                    text: "Cerca aggiornamenti";
+                    text: "Check for updates";
                     enabled: !root.update-busy;
                     clicked => { root.check-updates(); }
                 }

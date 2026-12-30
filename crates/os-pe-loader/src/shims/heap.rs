@@ -30,7 +30,7 @@ unsafe fn inner_free(p: *mut u8) {
     unsafe {
         let magic = *(p.add(8) as *const u64);
         if magic != MAGIC {
-            eprintln!("[os-pe-loader] free di un puntatore non nostro: {p:?} (ignorato)");
+            eprintln!("[os-pe-loader] free of a foreign pointer: {p:?} (ignored)");
             return;
         }
         let size = *(p as *const u64) as usize;

@@ -54,7 +54,7 @@ impl Image {
     /// Carica `path` ed esegue DllMain(DLL_PROCESS_ATTACH). Il thread corrente deve poter
     /// eseguire codice del modulo: se non ha ancora un TEB, viene installato qui.
     pub fn load(path: &Path) -> Result<Arc<Image>> {
-        let data = std::fs::read(path).with_context(|| format!("lettura {}", path.display()))?;
+        let data = std::fs::read(path).with_context(|| format!("reading {}", path.display()))?;
         let pe = Pe::parse(&data)?;
         teb::install();
 
@@ -73,7 +73,7 @@ impl Image {
             )
         };
         if raw == libc::MAP_FAILED {
-            bail!("mmap dell'immagine ({size} byte) fallita");
+            bail!("mmap of the image ({size} bytes) failed");
         }
         let base = raw as usize;
 
@@ -101,13 +101,13 @@ impl Image {
                         10 => {
                             // Un .reloc corrotto non deve scrivere fuori dall'immagine.
                             if r.rva as usize + 8 > size {
-                                bail!("rilocazione fuori dall'immagine: rva {:#x} (SizeOfImage {size:#x})", r.rva);
+                                bail!("relocation outside the image: rva {:#x} (SizeOfImage {size:#x})", r.rva);
                             }
                             let slot = image.add(r.rva as usize) as *mut u64;
                             slot.write_unaligned(slot.read_unaligned().wrapping_add(delta as u64));
                         }
                         0 => {}
-                        t => bail!("tipo di rilocazione non supportato: {t} (rva {:#x})", r.rva),
+                        t => bail!("unsupported relocation type: {t} (rva {:#x})", r.rva),
                     }
                 }
             }
@@ -134,7 +134,7 @@ impl Image {
                 *(image.add(tls.address_of_index as usize) as *mut u32) = index;
                 let raw_len = tls.end_address_of_raw_data.saturating_sub(tls.start_address_of_raw_data) as usize;
                 if tls.start_address_of_raw_data as usize + raw_len > size {
-                    bail!("template TLS fuori dall'immagine");
+                    bail!("TLS template outside the image");
                 }
                 // Il template si copia dall'immagine già rilocata, non dal file: con una base
                 // diversa dalla preferita i puntatori che contiene sono già corretti.
@@ -143,7 +143,7 @@ impl Image {
                 teb::ensure_blocks_for_current_thread();
                 if !tls.callbacks.is_empty() {
                     // DAP 7.3.7 non ne ha; se uno arrivasse, fallire esplicitamente.
-                    bail!("callback TLS non supportati ({})", tls.callbacks.len());
+                    bail!("TLS callbacks not supported ({})", tls.callbacks.len());
                 }
             }
 
@@ -162,7 +162,7 @@ impl Image {
                 let len = (s.virtual_size as usize).next_multiple_of(0x1000);
                 let addr = base + s.virtual_address as usize;
                 if libc::mprotect(addr as *mut c_void, len, shims::mm::prot_of(page)) != 0 {
-                    bail!("mprotect della sezione a rva {:#x} fallita", s.virtual_address);
+                    bail!("mprotect of the section at rva {:#x} failed", s.virtual_address);
                 }
                 shims::mm::record_protection(addr, len, page);
             }
@@ -198,7 +198,7 @@ impl Image {
         let r = unsafe { image.dll_main(1 /* DLL_PROCESS_ATTACH */) };
         if r == 0 {
             images().lock().unwrap().retain(|i| !Arc::ptr_eq(i, &image));
-            bail!("DllMain(DLL_PROCESS_ATTACH) ha restituito FALSE");
+            bail!("DllMain(DLL_PROCESS_ATTACH) returned FALSE");
         }
         Ok(image)
     }
@@ -252,7 +252,7 @@ pub fn notify_thread(reason: u32) {
     let targets: Vec<Arc<Image>> = images().lock().unwrap().iter().filter(|i| i.thread_calls_enabled()).cloned().collect();
     for image in targets {
         if crate::shims::etw::VERBOSE.load(Ordering::Relaxed) {
-            eprintln!("[os-pe-loader] DllMain({}) per {}", if reason == DLL_THREAD_ATTACH { "THREAD_ATTACH" } else { "THREAD_DETACH" }, image.path.display());
+            eprintln!("[os-pe-loader] DllMain({}) for {}", if reason == DLL_THREAD_ATTACH { "THREAD_ATTACH" } else { "THREAD_DETACH" }, image.path.display());
         }
         unsafe { image.dll_main(reason) };
     }

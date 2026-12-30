@@ -21,7 +21,7 @@ use os_profiles::{DolbyContext, Profile};
 
 fn load(path: &Path) -> Result<Decoded> {
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
-    let (_, key) = parse_capture_name(name).with_context(|| format!("nome non riconosciuto: {name}"))?;
+    let (_, key) = parse_capture_name(name).with_context(|| format!("unrecognized name: {name}"))?;
     let data = std::fs::read(path).with_context(|| path.display().to_string())?;
     Decoded::decode(key, strip_header(&data)?).with_context(|| path.display().to_string())
 }
@@ -33,7 +33,7 @@ fn main() -> Result<()> {
             for f in &args[1..] {
                 let path = Path::new(f);
                 let d = load(path)?;
-                println!("=== {} ({} byte senza header) ===", path.display(), d.encode().len());
+                println!("=== {} ({} bytes without header) ===", path.display(), d.encode().len());
                 for (name, value) in d.describe() {
                     println!("  {name}: {value}");
                 }
@@ -42,7 +42,7 @@ fn main() -> Result<()> {
         Some("diff") if args.len() == 3 => {
             let (a, b) = (load(Path::new(&args[1]))?, load(Path::new(&args[2]))?);
             if std::mem::discriminant(&a) != std::mem::discriminant(&b) {
-                bail!("i due file non sono valori dello stesso tipo");
+                bail!("the two files are not values of the same type");
             }
             for ((name, va), (_, vb)) in a.describe().into_iter().zip(b.describe()) {
                 if va != vb {
@@ -54,10 +54,10 @@ fn main() -> Result<()> {
             let roots: Vec<PathBuf> = args[1..].iter().map(PathBuf::from).collect();
             let r = check_tree(&roots)?;
             for f in &r.failures {
-                eprintln!("ERRORE {f}");
+                eprintln!("ERROR {f}");
             }
             println!(
-                "{} file identici dopo andata e ritorno ({} contenuti distinti), {} contesti completi rigenerati, {} errori",
+                "{} files identical after round trip ({} distinct contents), {} full contexts regenerated, {} errors",
                 r.files,
                 r.distinct,
                 r.contexts,
@@ -73,7 +73,7 @@ fn main() -> Result<()> {
             println!("{}", Profile::import(&ctx)?);
         }
         _ => {
-            eprintln!("uso: os-blob dump <file.bin>... | diff <a.bin> <b.bin> | check <cartella>... | import <cartella> [<ep>]");
+            eprintln!("usage: os-blob dump <file.bin>... | diff <a.bin> <b.bin> | check <folder>... | import <folder> [<ep>]");
             std::process::exit(2);
         }
     }

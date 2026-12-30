@@ -282,7 +282,7 @@ fn os_ctl_con_le_uscite() {
 
     let r = os_ctl(&["uscita", BUDS, BUDS_OTHER_PROFILE]);
     assert!(!r.status.success(), "rifiutato dal nodo: os-ctl esce con errore");
-    assert!(String::from_utf8(r.stderr).unwrap().contains("dispositivo ripetuto"));
+    assert!(String::from_utf8(r.stderr).unwrap().contains("repeated device"));
 
     assert_eq!(server.join().unwrap(), ["uscite".to_string(), format!("uscita {HDMI} {BUDS}"), format!("uscita {BUDS} {BUDS_OTHER_PROFILE}")]);
     std::fs::remove_file(&path).unwrap();

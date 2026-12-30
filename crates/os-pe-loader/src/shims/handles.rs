@@ -419,7 +419,7 @@ pub(crate) unsafe extern "win64" fn exit_thread(code: u32) -> ! {
     if sp == 0 {
         // Thread non creato da CreateThread (principale, PipeWire…): non c'è un punto di
         // ritorno a cui tornare senza unwinding. Su Windows terminerebbe solo questo thread.
-        eprintln!("[os-pe-loader] ExitThread({code}) su un thread non creato da CreateThread: non supportato");
+        eprintln!("[os-pe-loader] ExitThread({code}) on a thread not created by CreateThread: not supported");
         std::process::abort();
     }
     unsafe { os_pe_loader_exit_thread_jump(sp, code) }

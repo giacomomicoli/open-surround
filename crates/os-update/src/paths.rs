@@ -17,7 +17,7 @@ impl Paths {
 
     /// Dalla variabile `HOME`.
     pub fn from_env() -> Result<Paths> {
-        Ok(Paths::new(std::env::var_os("HOME").filter(|h| !h.is_empty()).context("HOME non impostata")?))
+        Ok(Paths::new(std::env::var_os("HOME").filter(|h| !h.is_empty()).context("HOME not set")?))
     }
 
     /// `~/.local/bin`
@@ -76,9 +76,9 @@ pub fn create_new(path: &Path, mode: u32) -> std::io::Result<std::fs::File> {
 /// Scrive un file in modo atomico: file temporaneo nella stessa cartella, poi rename.
 pub fn write_atomic(path: &Path, data: &[u8], mode: u32) -> Result<()> {
     use std::io::Write;
-    let dir = path.parent().context("percorso senza cartella")?;
+    let dir = path.parent().context("path without a folder")?;
     std::fs::create_dir_all(dir).with_context(|| dir.display().to_string())?;
-    let tmp = dir.join(format!(".{}.nuovo", path.file_name().context("percorso senza nome")?.to_string_lossy()));
+    let tmp = dir.join(format!(".{}.nuovo", path.file_name().context("path without a name")?.to_string_lossy()));
     let _ = std::fs::remove_file(&tmp);
     let mut f = create_new(&tmp, mode).with_context(|| tmp.display().to_string())?;
     f.write_all(data)?;

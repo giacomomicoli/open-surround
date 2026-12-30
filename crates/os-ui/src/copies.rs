@@ -72,7 +72,7 @@ impl Copies {
         if choice.devices().is_empty() {
             if default {
                 if let Err(e) = autostart::set(None) {
-                    self.problem = format!("Avvio all'accesso non tolto: {e:#}");
+                    self.problem = format!("Start at login not removed: {e:#}");
                 }
             }
             return;
@@ -86,7 +86,7 @@ impl Copies {
         };
         if default {
             if let Err(e) = autostart::set(Some(&exe)) {
-                self.problem = format!("Avvio all'accesso non registrato: {e:#}");
+                self.problem = format!("Start at login not registered: {e:#}");
             }
         }
         if self.fresh_status().is_none() {

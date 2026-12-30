@@ -31,7 +31,7 @@ impl Installed {
     /// `None` se il file non c'è (installazione precedente a questo file, o nessuna).
     pub fn load(path: &Path) -> Result<Option<Installed>> {
         match std::fs::read_to_string(path) {
-            Ok(s) => Ok(Some(serde_json::from_str(&s).with_context(|| format!("{}: illeggibile", path.display()))?)),
+            Ok(s) => Ok(Some(serde_json::from_str(&s).with_context(|| format!("{}: unreadable", path.display()))?)),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(e) => Err(e).with_context(|| path.display().to_string()),
         }

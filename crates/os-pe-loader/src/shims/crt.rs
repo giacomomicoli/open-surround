@@ -127,17 +127,17 @@ fn processor_feature(feature: u32) -> bool {
 /// quindi terminiamo con un messaggio chiaro invece di un crash obscuro.
 pub(crate) unsafe extern "win64" fn raise_exception(code: u32, flags: u32, count: u32, args: *mut usize) -> ! {
     eprintln!(
-        "[os-pe-loader] RaiseException({code:#x}, flags {flags:#x}, {count} argomenti): \
-         eccezioni SEH non supportate; percorso C++/CRT non previsto nel flusso offline."
+        "[os-pe-loader] RaiseException({code:#x}, flags {flags:#x}, {count} arguments): \
+         SEH exceptions not supported; C++/CRT path not expected in the offline flow."
     );
     if !args.is_null() && count > 0 {
-        eprintln!("[os-pe-loader] primo argomento: {:#x}", unsafe { *args });
+        eprintln!("[os-pe-loader] first argument: {:#x}", unsafe { *args });
     }
     std::process::abort();
 }
 
 pub(crate) unsafe extern "win64" fn rtl_capture_context(_ctx: *mut c_void) -> ! {
-    eprintln!("[os-pe-loader] RtlCaptureContext: contesti SEH non supportati.");
+    eprintln!("[os-pe-loader] RtlCaptureContext: SEH contexts not supported.");
     std::process::abort();
 }
 
@@ -158,7 +158,7 @@ pub(crate) unsafe extern "win64" fn rtl_virtual_unwind(
     _frame: *mut *mut c_void,
     _ctx_out: *mut c_void,
 ) -> i32 {
-    eprintln!("[os-pe-loader] RtlVirtualUnwind: unwinding SEH non supportato.");
+    eprintln!("[os-pe-loader] RtlVirtualUnwind: SEH unwinding not supported.");
     std::process::abort();
 }
 
@@ -170,7 +170,7 @@ pub(crate) unsafe extern "win64" fn rtl_unwind_ex(
     _frame2: *mut *mut c_void,
     _code: u32,
 ) -> ! {
-    eprintln!("[os-pe-loader] RtlUnwindEx: unwinding SEH non supportato.");
+    eprintln!("[os-pe-loader] RtlUnwindEx: SEH unwinding not supported.");
     std::process::abort();
 }
 
@@ -186,7 +186,7 @@ pub(crate) unsafe extern "win64" fn rtl_pc_to_file_header(pc: *const c_void, bas
 }
 
 pub(crate) unsafe extern "win64" fn terminate_process(_proc: *mut c_void, code: u32) -> i32 {
-    eprintln!("[os-pe-loader] TerminateProcess({code}) dal modulo DAP.");
+    eprintln!("[os-pe-loader] TerminateProcess({code}) from the DAP module.");
     std::process::exit(code as i32);
 }
 

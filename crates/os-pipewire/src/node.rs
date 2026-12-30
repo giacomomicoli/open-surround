@@ -526,7 +526,7 @@ impl Volumes {
             pw_sys::pw_stream_set_param(self.shared.capture_ptr(idx), spa_sys::SPA_PARAM_Props, pod.as_ptr() as *const spa_sys::spa_pod)
         };
         if res < 0 {
-            eprintln!("impostazione del volume del sink {idx} fallita: {res}");
+            eprintln!("setting the volume of sink {idx} failed: {res}");
         }
     }
 
@@ -550,7 +550,7 @@ impl Volumes {
             self.master = master;
             self.publish();
             if self.verbose {
-                eprintln!("volume dopo il modulo: {:.4} (sink {idx}{})", self.master * self.fixed, if self.mute[idx] { ", muto" } else { "" });
+                eprintln!("post-module volume: {:.4} (sink {idx}{})", self.master * self.fixed, if self.mute[idx] { ", muted" } else { "" });
             }
             // Un solo volume per entrambi i sink, come l'endpoint di Windows.
             let o = 1 - idx;
@@ -610,7 +610,7 @@ pub fn run(args: Args) -> Result<()> {
     let channels = [args.channels, 2];
     let routes = [Routing::new(args.channels as u16, false, args.gain_db)?, Routing::new(2, true, None)?];
     eprintln!(
-        "modulo DAP configurato ({:?}, blocco {block} frame); giochi {} canali a {:+.1} dB, applicazioni nei bypass a 0 dB",
+        "DAP module configured ({:?}, block {block} frames); games {} channels at {:+.1} dB, applications in bypass at 0 dB",
         args.module.mode,
         args.channels,
         20.0 * routes[GAMES].gain.log10()
@@ -638,15 +638,15 @@ pub fn run(args: Args) -> Result<()> {
         stats: Stats::default(),
     });
     if args.bypass {
-        eprintln!("elaborazione Dolby spenta (--bypass): uscita in downmix stereo");
+        eprintln!("Dolby processing off (--bypass): output is a stereo downmix");
     }
     // Lo Streamer parte fermo; senza questo `stato` direbbe "in moto" fino al primo ciclo.
     shared.stats.idle.store(true, Ordering::Relaxed);
 
     pw::init();
-    let mainloop = pw::main_loop::MainLoopRc::new(None).context("main loop di PipeWire")?;
+    let mainloop = pw::main_loop::MainLoopRc::new(None).context("PipeWire main loop")?;
     let context = pw::context::ContextRc::new(&mainloop, None)?;
-    let core = context.connect_rc(None).context("connessione a PipeWire")?;
+    let core = context.connect_rc(None).context("connecting to PipeWire")?;
 
     let group = format!("{}-{}", args.name, std::process::id());
     let latency = args.latency.map(|n| format!("{n}/{SAMPLE_RATE}"));
@@ -672,8 +672,8 @@ pub fn run(args: Args) -> Result<()> {
         Ok(StreamBox::new(&core, &format!("{}-{suffix}", args.name), props)?)
     };
     let games_name = if args.channels == 12 { "7.1.4" } else { "7.1" };
-    let games = make(games_name, &format!("open-surround {games_name} (giochi)"), Some("Audio/Sink"), args.channels, &[])?;
-    let apps = make("stereo", "open-surround stereo (applicazioni)", Some("Audio/Sink"), 2, &[])?;
+    let games = make(games_name, &format!("open-surround {games_name} (games)"), Some("Audio/Sink"), args.channels, &[])?;
+    let apps = make("stereo", "open-surround stereo (applications)", Some("Audio/Sink"), 2, &[])?;
     let mut out_extra: Vec<(&str, &str)> = vec![(*pw::keys::MEDIA_CATEGORY, "Playback"), ("node.dont-remix", "true")];
     if !args.always_on {
         // Come le uscite di filter-chain: il collegamento non tiene sveglio il dispositivo.
@@ -687,7 +687,7 @@ pub fn run(args: Args) -> Result<()> {
     if args.no_fallback {
         out_extra.push(("node.dont-fallback", "true"));
     }
-    let output = make("output", "open-surround uscita binaurale", None, 2, &out_extra)?;
+    let output = make("output", "open-surround binaural output", None, 2, &out_extra)?;
 
     shared.captures[GAMES].store(games.as_raw_ptr(), Ordering::Release);
     shared.captures[APPS].store(apps.as_raw_ptr(), Ordering::Release);
@@ -762,10 +762,10 @@ pub fn run(args: Args) -> Result<()> {
             if count == 0 && l.count > 0 {
                 let n = shared.sessions_ended.fetch_add(1, Ordering::AcqRel) + 1;
                 if verbose {
-                    eprintln!("[nodo] ultimo flusso chiuso: fine della sessione {n}, modulo riconfigurato");
+                    eprintln!("[node] last stream closed: end of session {n}, module reconfigured");
                 }
             } else if count > 0 && l.count == 0 && verbose {
-                eprintln!("[nodo] flusso collegato ai sink ({count} collegamenti)");
+                eprintln!("[node] stream linked to the sinks ({count} links)");
             }
             l.count = count;
         }
@@ -814,7 +814,7 @@ pub fn run(args: Args) -> Result<()> {
             sinks: [format!("{}-{games_name}", args.name), format!("{}-stereo", args.name)],
             output: format!("{}-output", args.name),
             combined: format!("{}-combinata", args.name),
-            combined_description: "open-surround uscita combinata".to_string(),
+            combined_description: "open-surround combined output".to_string(),
         },
         args.outputs.clone(),
         args.target.clone(),
@@ -829,7 +829,7 @@ pub fn run(args: Args) -> Result<()> {
         Some(path) => {
             let fifo = open_fifo(path)?;
             let ctl = ctl.clone();
-            eprintln!("comandi da {}", path.display());
+            eprintln!("commands from {}", path.display());
             Some(mainloop.loop_().add_io(fifo, spa::support::system::IoFlags::IN, move |f| ctl.borrow_mut().read(f)))
         }
         None => None,
@@ -839,7 +839,7 @@ pub fn run(args: Args) -> Result<()> {
             let socket = ControlSocket::bind(path)?;
             let listener = socket.listener.try_clone()?;
             let ctl = ctl.clone();
-            eprintln!("comandi con risposta su {}", path.display());
+            eprintln!("commands with replies on {}", path.display());
             let source = mainloop.loop_().add_io(listener, spa::support::system::IoFlags::IN, move |l| serve(l, &ctl));
             Some((source, socket))
         }
@@ -864,7 +864,7 @@ pub fn run(args: Args) -> Result<()> {
             unsafe { pw_sys::pw_stream_update_params(out_ptr, p.as_mut_ptr(), 1) };
             let ms = |f: usize| f as f64 * 1000.0 / SAMPLE_RATE as f64;
             eprintln!(
-                "latenza dell'adattatore: {lat} frame ({:.2} ms); annunciata al grafo con il modulo: {total} frame ({:.2} ms)",
+                "adapter latency: {lat} frames ({:.2} ms); announced to the graph including the module: {total} frames ({:.2} ms)",
                 ms(lat),
                 ms(total)
             );
@@ -873,7 +873,7 @@ pub fn run(args: Args) -> Result<()> {
             let s = &sh_t.stats;
             let cycles = s.cycles.load(Ordering::Relaxed);
             eprintln!(
-                "[nodo] cicli {} (+{}), quantum {} (ciclo del grafo {}, ingresso {}), sink eseguiti {}/{} (attese {}, partenze {}, cicli saltati {}, cicli da parte max {}, scartati {}, ingresso diverso dall'uscita {}, uscita scartata {}), giochi {} (vuoti {}), app {} (vuoti {}), modulo {}, riconfigurazioni {}, cambi di profilo {}, senza buffer d'uscita {}, errori {}, trigger falliti {}, process max {:.3} ms",
+                "[node] cycles {} (+{}), quantum {} (graph cycle {}, input {}), sinks run {}/{} (waits {}, triggers {}, skipped cycles {}, max held cycles {}, dropped {}, input differs from output {}, output overflow {}), games {} (empty {}), app {} (empty {}), module {}, reconfigurations {}, profile changes {}, no output buffer {}, errors {}, failed triggers {}, process max {:.3} ms",
                 cycles,
                 cycles - last_cycles.get(),
                 s.quantum.load(Ordering::Relaxed),
@@ -892,7 +892,7 @@ pub fn run(args: Args) -> Result<()> {
                 s.empty[GAMES].load(Ordering::Relaxed),
                 s.present[APPS].load(Ordering::Relaxed),
                 s.empty[APPS].load(Ordering::Relaxed),
-                if s.idle.load(Ordering::Relaxed) { "fermo" } else { "in moto" },
+                if s.idle.load(Ordering::Relaxed) { "idle" } else { "running" },
                 s.resets.load(Ordering::Relaxed),
                 s.changes.load(Ordering::Relaxed),
                 s.no_output.load(Ordering::Relaxed),
@@ -911,7 +911,7 @@ pub fn run(args: Args) -> Result<()> {
     let _sigterm = mainloop.loop_().add_signal_local(pw::loop_::Signal::TERM, move || ml.quit());
 
     eprintln!(
-        "nodo pronto: sink {}-{games_name} e {}-stereo, uscita {}-output{}",
+        "node ready: sinks {}-{games_name} and {}-stereo, output {}-output{}",
         args.name,
         args.name,
         args.name,
@@ -927,7 +927,7 @@ pub fn run(args: Args) -> Result<()> {
     dest.borrow_mut().shutdown();
     drop((listeners, playback_listener));
     if shared.stats.errors.load(Ordering::Relaxed) > 0 {
-        bail!("{} cicli con errori di elaborazione", shared.stats.errors.load(Ordering::Relaxed));
+        bail!("{} cycles with processing errors", shared.stats.errors.load(Ordering::Relaxed));
     }
     Ok(())
 }
@@ -945,7 +945,7 @@ fn open_fifo(path: &Path) -> Result<std::fs::File> {
     use std::os::unix::fs::{FileTypeExt, OpenOptionsExt};
     match std::fs::metadata(path) {
         Ok(m) if m.file_type().is_fifo() => {}
-        Ok(_) => bail!("{}: esiste e non è un FIFO", path.display()),
+        Ok(_) => bail!("{}: exists and is not a FIFO", path.display()),
         Err(_) => {
             let c = std::ffi::CString::new(path.as_os_str().as_bytes())?;
             if unsafe { libc::mkfifo(c.as_ptr(), 0o600) } != 0 {
@@ -958,7 +958,7 @@ fn open_fifo(path: &Path) -> Result<std::fs::File> {
         .write(true)
         .custom_flags(libc::O_NONBLOCK)
         .open(path)
-        .with_context(|| format!("apertura di {}", path.display()))
+        .with_context(|| format!("opening {}", path.display()))
 }
 
 /// Comandi dal FIFO e dal socket, una riga ciascuno:
@@ -1007,7 +1007,7 @@ impl Control {
         while let Some(i) = self.pending.find('\n') {
             let line: String = self.pending.drain(..=i).collect();
             if let Err(e) = self.command(line.trim()) {
-                eprintln!("comando «{}»: {e:#}", line.trim());
+                eprintln!("command “{}”: {e:#}", line.trim());
             }
         }
     }
@@ -1036,7 +1036,7 @@ impl Control {
                 let at = match rest {
                     [] => None,
                     ["frame", n] => Some(n.parse::<u64>().context("frame")?),
-                    _ => bail!("uso: profilo <cartella|stato> [frame <n>]"),
+                    _ => bail!("usage: profilo <folder|state> [frame <n>]"),
                 };
                 let blobs = self.blobs.with_target(target);
                 let values = blobs.fx_values(self.mode)?;
@@ -1044,15 +1044,15 @@ impl Control {
                 self.blobs = blobs;
                 let change = Change { values, notify: PROFILE_CHANGE_KEYS.to_vec(), at };
                 self.shared.control.lock().unwrap_or_else(|e| e.into_inner()).push(change);
-                eprintln!("profilo {target}{}: in consegna al modulo", at.map(|f| format!(" dal frame {f} della sessione")).unwrap_or_default());
+                eprintln!("profile {target}{}: delivering to the module", at.map(|f| format!(" from session frame {f}")).unwrap_or_default());
                 self.current = target.to_string();
                 self.accepted += 1;
                 Ok(format!("profilo {target}"))
             }
             ["dolby", v] => {
-                let on = os_profiles::control::parse_on_off(v).context("uso: dolby <on|off>")?;
+                let on = os_profiles::control::parse_on_off(v).context("usage: dolby <on|off>")?;
                 self.shared.bypass.store(!on, Ordering::Release);
-                eprintln!("elaborazione Dolby {}", if on { "accesa" } else { "spenta: downmix stereo" });
+                eprintln!("Dolby processing {}", if on { "on" } else { "off: stereo downmix" });
                 Ok(format!("dolby {v}"))
             }
             [os_profiles::control::OUTPUTS_QUERY] => Ok(self.dest.borrow().listing().to_line()),
@@ -1063,11 +1063,11 @@ impl Control {
                 Ok(format!("uscita {}", dest.choice().command_args()))
             }
             ["sincronia", v] => {
-                let on = os_profiles::control::parse_on_off(v).context("uso: sincronia <on|off>")?;
+                let on = os_profiles::control::parse_on_off(v).context("usage: sincronia <on|off>")?;
                 self.dest.borrow_mut().set_sync(on)?;
                 Ok(format!("sincronia {v}"))
             }
-            _ => bail!("comando sconosciuto (profilo <cartella|stato> [frame <n>], dolby <on|off>, uscita auto|<node.name>…, sincronia <on|off>, uscite, stato)"),
+            _ => bail!("unknown command (profilo <folder|state> [frame <n>], dolby <on|off>, uscita auto|<node.name>…, sincronia <on|off>, uscite, stato)"),
         }
     }
 }
@@ -1084,16 +1084,16 @@ impl ControlSocket {
         use std::os::unix::fs::{DirBuilderExt, FileTypeExt};
         use std::os::unix::net::{UnixListener, UnixStream};
         if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty() && !d.exists()) {
-            std::fs::DirBuilder::new().recursive(true).mode(0o700).create(dir).with_context(|| format!("creazione di {}", dir.display()))?;
+            std::fs::DirBuilder::new().recursive(true).mode(0o700).create(dir).with_context(|| format!("creating {}", dir.display()))?;
         }
         match std::fs::symlink_metadata(path) {
             Ok(m) if m.file_type().is_socket() => {
                 if UnixStream::connect(path).is_ok() {
-                    bail!("{}: c'è già un nodo in ascolto", path.display());
+                    bail!("{}: a node is already listening", path.display());
                 }
-                std::fs::remove_file(path).with_context(|| format!("rimozione di {}", path.display()))?;
+                std::fs::remove_file(path).with_context(|| format!("removing {}", path.display()))?;
             }
-            Ok(_) => bail!("{}: esiste e non è un socket", path.display()),
+            Ok(_) => bail!("{}: exists and is not a socket", path.display()),
             Err(_) => {}
         }
         let listener = UnixListener::bind(path).with_context(|| format!("socket {}", path.display()))?;
@@ -1124,11 +1124,11 @@ fn serve(listener: &mut std::os::unix::net::UnixListener, ctl: &Rc<RefCell<Contr
                 Ok(s) if s.is_empty() => "ok".to_string(),
                 Ok(s) => format!("ok {s}"),
                 Err(e) => {
-                    eprintln!("comando «{}»: {e:#}", line.trim());
+                    eprintln!("command “{}”: {e:#}", line.trim());
                     format!("errore {}", format!("{e:#}").replace('\n', " "))
                 }
             },
-            Err(e) => format!("errore lettura del comando: {e}"),
+            Err(e) => format!("errore reading command: {e}"),
         };
         let _ = (&stream).write_all(format!("{reply}\n").as_bytes());
     }
@@ -1138,7 +1138,7 @@ const CLIENT_TIMEOUT: Duration = Duration::from_millis(500);
 
 fn state_changed(name: &str, old: StreamState, new: StreamState, verbose: bool) {
     match &new {
-        StreamState::Error(e) => eprintln!("{name}: errore: {e}"),
+        StreamState::Error(e) => eprintln!("{name}: error: {e}"),
         _ if verbose => eprintln!("{name}: {old:?} → {new:?}"),
         _ => {}
     }

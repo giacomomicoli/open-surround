@@ -12,6 +12,6 @@ fn main() -> anyhow::Result<()> {
 
 #[cfg(not(all(target_os = "linux", target_arch = "x86_64")))]
 fn main() {
-    eprintln!("os-dap-linux è il backend Linux x86-64: su Windows usare os-dap-host");
+    eprintln!("os-dap-linux is the Linux x86-64 backend: on Windows use os-dap-host");
     std::process::exit(1);
 }

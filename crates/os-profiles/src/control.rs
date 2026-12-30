@@ -32,7 +32,7 @@ use anyhow::{bail, Result};
 /// Socket di default: `$XDG_RUNTIME_DIR/open-surround/control.sock`.
 #[cfg(unix)]
 pub fn default_socket_path() -> Result<PathBuf> {
-    let dir = std::env::var_os("XDG_RUNTIME_DIR").filter(|v| !v.is_empty()).context("XDG_RUNTIME_DIR non impostata")?;
+    let dir = std::env::var_os("XDG_RUNTIME_DIR").filter(|v| !v.is_empty()).context("XDG_RUNTIME_DIR not set")?;
     Ok(PathBuf::from(dir).join("open-surround").join("control.sock"))
 }
 
@@ -62,7 +62,7 @@ impl Reply {
         match head {
             "ok" => Ok(Reply::Ok(rest.to_string())),
             "errore" => Ok(Reply::Error(rest.to_string())),
-            _ => bail!("risposta del nodo non riconosciuta: {line:?}"),
+            _ => bail!("unrecognized node reply: {line:?}"),
         }
     }
 
@@ -70,7 +70,7 @@ impl Reply {
     pub fn into_result(self) -> Result<String> {
         match self {
             Reply::Ok(s) => Ok(s),
-            Reply::Error(e) => bail!("il nodo ha rifiutato il comando: {e}"),
+            Reply::Error(e) => bail!("the node rejected the command: {e}"),
         }
     }
 }
@@ -82,23 +82,23 @@ pub fn send(socket: &Path, command: &str) -> Result<Reply> {
     use std::io::{BufRead, BufReader, Write};
     use std::os::unix::net::UnixStream;
     if command.contains('\n') {
-        bail!("comando su più righe");
+        bail!("multi-line command");
     }
-    let mut stream = UnixStream::connect(socket).with_context(|| format!("nodo non raggiungibile su {}", socket.display()))?;
+    let mut stream = UnixStream::connect(socket).with_context(|| format!("node unreachable at {}", socket.display()))?;
     stream.set_read_timeout(Some(TIMEOUT))?;
     stream.set_write_timeout(Some(TIMEOUT))?;
     stream.write_all(format!("{command}\n").as_bytes())?;
     let mut line = String::new();
-    BufReader::new(stream).read_line(&mut line).context("risposta del nodo")?;
+    BufReader::new(stream).read_line(&mut line).context("node reply")?;
     if line.is_empty() {
-        bail!("il nodo ha chiuso senza rispondere");
+        bail!("the node closed without replying");
     }
     Reply::parse(&line)
 }
 
 #[cfg(not(unix))]
 pub fn send(_socket: &Path, _command: &str) -> Result<Reply> {
-    bail!("il nodo esiste solo su Linux")
+    bail!("the node exists only on Linux")
 }
 
 /// Il valore di un campo `chiave=valore` della risposta a `stato`.
@@ -125,7 +125,7 @@ pub fn parse_on_off(s: &str) -> Result<bool> {
     match s {
         "on" => Ok(true),
         "off" => Ok(false),
-        _ => bail!("atteso on oppure off, non {s:?}"),
+        _ => bail!("expected on or off, not {s:?}"),
     }
 }
 

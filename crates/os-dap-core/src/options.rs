@@ -50,7 +50,7 @@ impl ModuleOptions {
                 self.mode = match val()?.as_str() {
                     "cuffie" => Mode::Headphones,
                     "speaker" => Mode::Speakers,
-                    m => bail!("modalità sconosciuta: {m} (cuffie|speaker)"),
+                    m => bail!("unknown mode: {m} (cuffie|speaker)"),
                 }
             }
             "--init" => self.blobs.init = Some(PathBuf::from(val()?)),

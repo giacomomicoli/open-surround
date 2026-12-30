@@ -267,7 +267,7 @@ impl Profile {
             *Ieq::ALL[1..]
                 .iter()
                 .find(|i| bands == self::bands(i.curve()).as_slice())
-                .ok_or_else(|| anyhow::anyhow!("curva IEQ sconosciuta: {bands:?}"))?
+                .ok_or_else(|| anyhow::anyhow!("unknown IEQ curve: {bands:?}"))?
         } else {
             Ieq::Off
         };
@@ -279,7 +279,7 @@ impl Profile {
             Some(k @ 5..=7) => {
                 let geq20 = rt.graphic_equalizer_config.clone().unwrap_or_default();
                 if geq20.len() != 20 {
-                    bail!("GEQ con {} bande invece di 20", geq20.len());
+                    bail!("GEQ with {} bands instead of 20", geq20.len());
                 }
                 let settings = Custom {
                     virtualizer: rt.output_mode != Some(1),
@@ -288,7 +288,7 @@ impl Profile {
                 };
                 Profile::Custom { slot: (k - 4) as u8, settings }
             }
-            other => bail!("DAFM_PROFILE sconosciuto: {other:?}"),
+            other => bail!("unknown DAFM_PROFILE: {other:?}"),
         };
         let again = profile.context();
         if &again != ctx {
@@ -303,11 +303,11 @@ impl Profile {
             ] {
                 for ((field, va), (_, vb)) in a.into_iter().zip(b) {
                     if va != vb {
-                        diffs.push(format!("{name}.{field}: catturato {va}, dal modello {vb}"));
+                        diffs.push(format!("{name}.{field}: captured {va}, from model {vb}"));
                     }
                 }
             }
-            bail!("stato non rappresentabile dal modello ({profile}):\n  {}", diffs.join("\n  "));
+            bail!("state not representable by the model ({profile}):\n  {}", diffs.join("\n  "));
         }
         Ok(profile)
     }
@@ -353,8 +353,8 @@ impl FromStr for Profile {
                 [name] => Ieq::ALL
                     .into_iter()
                     .find(|i| i.name() == *name)
-                    .with_context(|| format!("{s}: preset IEQ sconosciuto {name} (off|balanced|warm|detailed)")),
-                _ => bail!("{s}: serve {kind}:<off|balanced|warm|detailed>"),
+                    .with_context(|| format!("{s}: unknown IEQ preset {name} (off|balanced|warm|detailed)")),
+                _ => bail!("{s}: expected {kind}:<off|balanced|warm|detailed>"),
             }
         };
         Ok(match kind {
@@ -368,7 +368,7 @@ impl FromStr for Profile {
                     let onoff = |v: &str| match v {
                         "on" => Ok(true),
                         "off" => Ok(false),
-                        _ => bail!("{s}: {opt}: atteso on|off"),
+                        _ => bail!("{s}: {opt}: expected on|off"),
                     };
                     match opt.split_once('=') {
                         Some(("virt", v)) => c.virtualizer = onoff(v)?,
@@ -379,14 +379,14 @@ impl FromStr for Profile {
                                 .map(|x| x.trim().parse::<i32>())
                                 .collect::<Result<_, _>>()
                                 .with_context(|| format!("{s}: geq"))?;
-                            c.geq = g.try_into().map_err(|g: Vec<i32>| anyhow!("{s}: geq con {} valori invece di 10", g.len()))?;
+                            c.geq = g.try_into().map_err(|g: Vec<i32>| anyhow!("{s}: geq with {} values instead of 10", g.len()))?;
                         }
-                        _ => bail!("{s}: opzione sconosciuta {opt} (virt=, leveler=, geq=)"),
+                        _ => bail!("{s}: unknown option {opt} (virt=, leveler=, geq=)"),
                     }
                 }
                 Profile::Custom { slot: kind.as_bytes()[6] - b'0', settings: c }
             }
-            _ => bail!("profilo sconosciuto: {s} (gaming|film|music:<ieq>, voice, custom1|2|3[:…])"),
+            _ => bail!("unknown profile: {s} (gaming|film|music:<ieq>, voice, custom1|2|3[:…])"),
         })
     }
 }

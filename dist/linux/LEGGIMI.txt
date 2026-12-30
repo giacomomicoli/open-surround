@@ -11,8 +11,8 @@ Arch and later). Ubuntu 24.04 has PipeWire 1.0, too old for the node.
 
 Run without installing
     ./open-surround
-  starts the node (sinks "open-surround 7.1 (giochi)" and "open-surround stereo
-  (applicazioni)") and the settings window; closing the window stops the node.
+  starts the node (sinks "open-surround 7.1 (games)" and "open-surround stereo
+  (applications)") and the settings window; closing the window stops the node.
     ./open-surround --senza-finestra      only the node, until Ctrl-C
     ./open-surround --dll /path/to/DolbyAudioProcessing.dll
   If the node is already running (for example as the installed service) it opens only the
@@ -26,7 +26,7 @@ Install into your home directory (node as a systemd user service, menu entry)
     ./install.sh --uninstall
   Same as dist/linux/install.sh in the repository, without building.
 
-Updates: an install made with ./install.sh updates itself from the window ("Aggiorna"), or with
+Updates: an install made with ./install.sh updates itself from the window ("Update"), or with
     os-update check
     os-update apply
   The package is verified with its minisign signature and SHA-256 before anything is replaced.
@@ -37,8 +37,6 @@ more than two channels go to the 7.1 one by themselves. The processed sound goes
 headphones by itself. Settings are kept in ~/.config/open-surround/settings.json, shared by the
 two ways of running it.
 
-The window is in Italian for now; its labels match Dolby Access (Film = Movie, Musica = Music,
-Voce = Voice, Personalizzato = Custom, Predefinito = Default, Aggiorna = Update).
 More: https://github.com/giacomomicoli/open-surround#readme
 
 Contents

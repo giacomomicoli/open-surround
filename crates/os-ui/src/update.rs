@@ -47,12 +47,12 @@ pub fn banner(r: &CheckReport, in_app: bool) -> Option<Banner> {
     let how = if in_app {
         ""
     } else if r.origine == "repo" {
-        " · installazione dal repository: aggiorna il repository e rilancia install.sh"
+        " · installed from the repository: update the repository and rerun install.sh"
     } else {
-        " · scarica il pacchetto dalla pagina della release"
+        " · download the package from the release page"
     };
     Some(Banner {
-        title: format!("È disponibile open-surround {} (installata {}){how}", r.ultima, r.installata),
+        title: format!("open-surround {} is available (installed {}){how}", r.ultima, r.installata),
         notes: short_notes(&r.note),
         action: if in_app { 1 } else { 2 },
     })
@@ -73,13 +73,13 @@ fn short_notes(md: &str) -> String {
 pub fn dll_alert(state: &DllState, dest: &std::path::Path, updating: bool) -> (i32, String, bool) {
     match state {
         DllState::Verificato { .. } => (0, String::new(), false),
-        DllState::Mancante => (2, format!("Aggiornamento e nodo bloccati. {}", dll::missing_message(dest)), false),
+        DllState::Mancante => (2, format!("Update and node blocked. {}", dll::missing_message(dest)), false),
         DllState::NonVerificato { sha256 } => (
             1,
             format!(
-                "Il DLL installato ha una versione non verificata (SHA-256 {}…): open-surround è verificato con DAP 7.3.7.{}",
+                "The installed DLL is an unverified version (SHA-256 {}…): open-surround is verified with DAP 7.3.7.{}",
                 &sha256[..16.min(sha256.len())],
-                if updating { " Aggiornare comunque?" } else { "" }
+                if updating { " Update anyway?" } else { "" }
             ),
             updating,
         ),
@@ -123,7 +123,7 @@ impl Updater {
     pub fn set_auto(&mut self, on: bool) {
         self.prefs.automatico = on;
         if let Err(e) = self.prefs.save(&self.paths.prefs()) {
-            eprintln!("preferenze degli aggiornamenti: {e:#}");
+            eprintln!("update preferences: {e:#}");
         }
     }
 
@@ -175,7 +175,7 @@ impl Updater {
             }
             let code = child.wait().ok().and_then(|s| s.code()).unwrap_or(1);
             let err = err_thread.join().unwrap_or_default();
-            let error = err.lines().rfind(|l| !l.trim().is_empty()).unwrap_or("").trim_start_matches("errore: ").to_string();
+            let error = err.lines().rfind(|l| !l.trim().is_empty()).unwrap_or("").trim_start_matches("error: ").to_string();
             let _ = tx.send(Msg::Done { code, error });
         });
     }
@@ -185,7 +185,7 @@ impl Updater {
         let tx = self.tx.clone();
         let dest = self.paths.dll();
         std::thread::spawn(move || {
-            let picked = rfd::FileDialog::new().set_title("Scegli DolbyAudioProcessing.dll").add_filter("DLL di Windows", &["dll", "DLL"]).pick_file();
+            let picked = rfd::FileDialog::new().set_title("Choose DolbyAudioProcessing.dll").add_filter("Windows DLL", &["dll", "DLL"]).pick_file();
             let r = match picked {
                 None => Ok(None),
                 Some(src) => dll::install_copy(&src, &dest).map(Some).map_err(|e| format!("{e:#}")),
@@ -204,7 +204,7 @@ impl Updater {
 pub fn progress_text(line: &str) -> String {
     match line.strip_prefix("passo ").and_then(|r| r.split_once(' ')) {
         Some((n, text)) => match n.split_once('/') {
-            Some((a, b)) => format!("Passo {a} di {b}: {text}"),
+            Some((a, b)) => format!("Step {a} of {b}: {text}"),
             None => line.to_string(),
         },
         None => line.to_string(),
@@ -240,7 +240,7 @@ mod tests {
         assert_eq!(banner(&report(false, "release"), true), None);
         let b = banner(&report(true, "release"), true).unwrap();
         assert_eq!(b.action, 1);
-        assert_eq!(b.title, "È disponibile open-surround 0.2.0 (installata 0.1.0)");
+        assert_eq!(b.title, "open-surround 0.2.0 is available (installed 0.1.0)");
         assert_eq!(b.notes, "Novità\n- aggiornamenti dalla finestra");
         // release, ma questa finestra è il pacchetto portatile o una build: solo link
         assert_eq!(banner(&report(true, "release"), false).unwrap().action, 2);
@@ -258,11 +258,11 @@ mod tests {
         assert_eq!(dll_alert(&DllState::Verificato { versione: "DAP 7.3.7".into(), sha256: "0f".into() }, dest, true).0, 0);
         let (lvl, text, confirm) = dll_alert(&DllState::Mancante, dest, true);
         assert_eq!((lvl, confirm), (2, false));
-        assert!(text.contains(dest.to_str().unwrap()) && text.contains("Scegli il DLL"), "{text}");
+        assert!(text.contains(dest.to_str().unwrap()) && text.contains("Choose the DLL"), "{text}");
         let unknown = DllState::NonVerificato { sha256: "ab".repeat(32) };
         let (lvl, text, confirm) = dll_alert(&unknown, dest, true);
         assert_eq!((lvl, confirm), (1, true));
-        assert!(text.contains("non verificata") && text.ends_with("Aggiornare comunque?"), "{text}");
+        assert!(text.contains("unverified") && text.ends_with("Update anyway?"), "{text}");
         assert!(!dll_alert(&unknown, dest, false).2);
     }
 
@@ -293,7 +293,7 @@ mod tests {
                 }
             }
         };
-        assert_eq!(run("echo \"passo 1/9 Scarico\"; echo \"$@\" >&2; echo 'errore: DLL non verificato' >&2; exit 4", false), ["Passo 1 di 9: Scarico", "fine 4 DLL non verificato"]);
+        assert_eq!(run("echo \"passo 1/9 Scarico\"; echo \"$@\" >&2; echo 'error: DLL non verificato' >&2; exit 4", false), ["Step 1 of 9: Scarico", "fine 4 DLL non verificato"]);
         assert_eq!(run("echo \"$@\"; exit 0", true), ["apply --dll-non-verificato", "fine 0 "]);
         // os-update assente: errore con il percorso
         std::fs::remove_file(&script).unwrap();
@@ -308,7 +308,7 @@ mod tests {
 
     #[test]
     fn righe_di_avanzamento() {
-        assert_eq!(progress_text("passo 3/9 Estraggo il pacchetto"), "Passo 3 di 9: Estraggo il pacchetto");
+        assert_eq!(progress_text("passo 3/9 Estraggo il pacchetto"), "Step 3 of 9: Estraggo il pacchetto");
         assert_eq!(progress_text("aggiornato a 0.2.0"), "aggiornato a 0.2.0");
     }
 }
