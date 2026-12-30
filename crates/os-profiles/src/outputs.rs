@@ -62,13 +62,13 @@ pub fn device_key(name: &str) -> &str {
 /// comandi sono parole separate da spazi) e diverso da [`AUTO`].
 pub fn check_name(name: &str) -> Result<()> {
     if name.is_empty() {
-        bail!("nome del dispositivo vuoto");
+        bail!("empty device name");
     }
     if name == AUTO {
-        bail!("«{AUTO}» non è il nome di un dispositivo");
+        bail!("“{AUTO}” is not a device name");
     }
     if name.chars().any(|c| c.is_whitespace() || c.is_control()) {
-        bail!("{name:?}: il nome di un dispositivo non può contenere spazi");
+        bail!("{name:?}: a device name cannot contain spaces");
     }
     Ok(())
 }
@@ -79,7 +79,7 @@ fn check_names<'a>(names: impl IntoIterator<Item = &'a str>) -> Result<()> {
     for name in names {
         check_name(name)?;
         if !keys.insert(device_key(name)) {
-            bail!("{name}: dispositivo ripetuto");
+            bail!("{name}: repeated device");
         }
     }
     Ok(())
@@ -210,7 +210,7 @@ impl Choice {
 /// Gli argomenti del comando `uscita` (le parole dopo `uscita`): [`AUTO`] da solo, oppure uno o
 /// più nomi validi, ognuno di un dispositivo diverso. Restituisce i nomi, nessuno per [`AUTO`].
 pub fn parse_command(args: &[&str]) -> Result<Vec<String>> {
-    const USAGE: &str = "uso: uscita auto | uscita <node.name> [<node.name> …]";
+    const USAGE: &str = "usage: uscita auto | uscita <node.name> [<node.name> …]";
     match args {
         [] => bail!("{USAGE}"),
         [AUTO] => Ok(Vec::new()),
@@ -274,7 +274,7 @@ impl Listing {
 
     /// Legge il testo che segue `ok`.
     pub fn parse(text: &str) -> Result<Listing> {
-        serde_json::from_str(text).context("risposta a «uscite»")
+        serde_json::from_str(text).context("reply to “uscite”")
     }
 
     /// La scelta del nodo, con i nomi e le descrizioni della risposta.

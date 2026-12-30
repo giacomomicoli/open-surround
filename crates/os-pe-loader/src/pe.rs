@@ -92,24 +92,24 @@ pub struct Pe {
 impl Pe {
     pub fn parse(data: &[u8]) -> Result<Pe> {
         if data.len() < 0x40 {
-            bail!("file troppo corto per un PE");
+            bail!("file too short for a PE");
         }
         if &data[0..2] != b"MZ" {
             bail!("missing MZ");
         }
         let e_lfanew = u32_at(data, 0x3c)? as usize;
         if e_lfanew + 24 + 240 > data.len() || &data[e_lfanew..e_lfanew + 4] != b"PE\0\0" {
-            bail!("intestazione PE non valida a {e_lfanew:#x}");
+            bail!("invalid PE header at {e_lfanew:#x}");
         }
         let machine = u16_at(data, e_lfanew + 4)?;
         if machine != 0x8664 {
-            bail!("solo x86-64 (machine {machine:#x})");
+            bail!("x86-64 only (machine {machine:#x})");
         }
         let size_of_optional_header = u16_at(data, e_lfanew + 20)? as usize;
         let opt = e_lfanew + 24;
         let magic = u16_at(data, opt)?;
         if magic != 0x20b {
-            bail!("non è PE32+ (magic {magic:#x})");
+            bail!("not PE32+ (magic {magic:#x})");
         }
         let address_of_entry_point = u32_at(data, opt + 16)?;
         let image_base = u64_at(data, opt + 24)?;
@@ -128,7 +128,7 @@ impl Pe {
         let number_of_sections = u16_at(data, e_lfanew + 6)? as usize;
         let sec_table = opt + size_of_optional_header;
         if sec_table + 40 * number_of_sections > data.len() {
-            bail!("tabella sezioni fuori dal file");
+            bail!("section table outside the file");
         }
         let mut sections = Vec::with_capacity(number_of_sections);
         for i in 0..number_of_sections {
@@ -225,7 +225,7 @@ impl Pe {
         if dir.virtual_address == 0 {
             return Ok(out);
         }
-        let base_off = self.rva_to_offset(data, dir.virtual_address).ok_or_else(|| anyhow!("import dir non mappata"))?;
+        let base_off = self.rva_to_offset(data, dir.virtual_address).ok_or_else(|| anyhow!("import dir not mapped"))?;
         let mut d = 0;
         loop {
             let off = base_off + d;
@@ -236,14 +236,14 @@ impl Pe {
             let first_thunk = u32_at(data, off + 16)?;
             let orig_first_thunk = u32_at(data, off)?;
             let thunk_rva = if orig_first_thunk != 0 { orig_first_thunk } else { first_thunk };
-            let dll = cstr_at(data, self.rva_to_offset(data, name_rva).ok_or_else(|| anyhow!("nome DLL import non mappato"))?);
+            let dll = cstr_at(data, self.rva_to_offset(data, name_rva).ok_or_else(|| anyhow!("import DLL name not mapped"))?);
             let mut imports = Vec::new();
             let mut t = 0;
             loop {
                 let slot_rva = thunk_rva + 8 * t;
                 let toff = self
                     .rva_to_offset(data, slot_rva)
-                    .ok_or_else(|| anyhow!("thunk IAT non mappato ({} slot {t})", dll))?;
+                    .ok_or_else(|| anyhow!("IAT thunk not mapped ({} slot {t})", dll))?;
                 let value = u64_at(data, toff)?;
                 if value == 0 {
                     break;
@@ -253,7 +253,7 @@ impl Pe {
                 } else {
                     let hint_off = self
                         .rva_to_offset(data, value as u32)
-                        .ok_or_else(|| anyhow!("import per nome non mappato ({} slot {t})", dll))?;
+                        .ok_or_else(|| anyhow!("import by name not mapped ({} slot {t})", dll))?;
                     ImportName::Name(cstr_at(data, hint_off + 2))
                 };
                 imports.push((name, first_thunk + 8 * t));
@@ -272,14 +272,14 @@ impl Pe {
         }
         let off = self
             .rva_to_offset(data, dir.virtual_address)
-            .ok_or_else(|| anyhow!("directory TLS non mappata"))?;
+            .ok_or_else(|| anyhow!("TLS directory not mapped"))?;
         // I campi della directory TLS sono VA a 64 bit (comprese dell'ImageBase): qui
         // diventano RVA per l'uso del loader.
         let to_rva = |va: u64| -> Result<u32> {
             let rva = va
                 .checked_sub(self.image_base)
                 .filter(|r| *r <= u32::MAX as u64)
-                .ok_or_else(|| anyhow!("VA TLS {va:#x} fuori dall'immagine (base {:#x})", self.image_base))?;
+                .ok_or_else(|| anyhow!("TLS VA {va:#x} outside the image (base {:#x})", self.image_base))?;
             Ok(rva as u32)
         };
         let start = to_rva(u64_at(data, off)?)?;
@@ -293,7 +293,7 @@ impl Pe {
             loop {
                 let toff = self
                     .rva_to_offset(data, callbacks + 8 * i)
-                    .ok_or_else(|| anyhow!("callback TLS non mappato"))?;
+                    .ok_or_else(|| anyhow!("TLS callback not mapped"))?;
                 let cb = u64_at(data, toff)?;
                 if cb == 0 {
                     break;
@@ -321,7 +321,7 @@ impl Pe {
         }
         let off = self
             .rva_to_offset(data, dir.virtual_address)
-            .ok_or_else(|| anyhow!("directory export non mappata"))?;
+            .ok_or_else(|| anyhow!("export directory not mapped"))?;
         let n = u32_at(data, off + 24)? as usize;
         let names_rva = u32_at(data, off + 32)?;
         let addr_rva = u32_at(data, off + 28)?;
@@ -330,14 +330,14 @@ impl Pe {
             // aonames[i] è un puntatore al nome: prima lo si legge, poi lo si segue.
             let name_ptr_off = self
                 .rva_to_offset(data, names_rva + 4 * i as u32)
-                .ok_or_else(|| anyhow!("nome export non mappato"))?;
+                .ok_or_else(|| anyhow!("export name not mapped"))?;
             let name_rva = u32_at(data, name_ptr_off)?;
             let name_off = self
                 .rva_to_offset(data, name_rva)
-                .ok_or_else(|| anyhow!("nome export {name_rva:#x} non mappato"))?;
-            let ordinal = u16_at(data, self.rva_to_offset(data, ords_rva + 2 * i as u32).ok_or_else(|| anyhow!("ordinale export non mappato"))?)?
+                .ok_or_else(|| anyhow!("export name {name_rva:#x} not mapped"))?;
+            let ordinal = u16_at(data, self.rva_to_offset(data, ords_rva + 2 * i as u32).ok_or_else(|| anyhow!("export ordinal not mapped"))?)?
                 as usize;
-            let func_rva = u32_at(data, self.rva_to_offset(data, addr_rva + 4 * ordinal as u32).ok_or_else(|| anyhow!("indirizzo export non mappato"))?)?;
+            let func_rva = u32_at(data, self.rva_to_offset(data, addr_rva + 4 * ordinal as u32).ok_or_else(|| anyhow!("export address not mapped"))?)?;
             out.insert(cstr_at(data, name_off), func_rva);
         }
         Ok(out)
@@ -345,13 +345,13 @@ impl Pe {
 }
 
 pub fn u16_at(data: &[u8], off: usize) -> Result<u16> {
-    Ok(u16::from_le_bytes(data.get(off..off + 2).ok_or_else(|| anyhow!("lettura oltre la fine (u16 a {off:#x})"))?.try_into().unwrap()))
+    Ok(u16::from_le_bytes(data.get(off..off + 2).ok_or_else(|| anyhow!("read past the end (u16 at {off:#x})"))?.try_into().unwrap()))
 }
 pub fn u32_at(data: &[u8], off: usize) -> Result<u32> {
-    Ok(u32::from_le_bytes(data.get(off..off + 4).ok_or_else(|| anyhow!("lettura oltre la fine (u32 a {off:#x})"))?.try_into().unwrap()))
+    Ok(u32::from_le_bytes(data.get(off..off + 4).ok_or_else(|| anyhow!("read past the end (u32 at {off:#x})"))?.try_into().unwrap()))
 }
 pub fn u64_at(data: &[u8], off: usize) -> Result<u64> {
-    Ok(u64::from_le_bytes(data.get(off..off + 8).ok_or_else(|| anyhow!("lettura oltre la fine (u64 a {off:#x})"))?.try_into().unwrap()))
+    Ok(u64::from_le_bytes(data.get(off..off + 8).ok_or_else(|| anyhow!("read past the end (u64 at {off:#x})"))?.try_into().unwrap()))
 }
 
 fn cstr_at(data: &[u8], off: usize) -> String {

@@ -29,7 +29,7 @@ static MISSING: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new()
 /// con il nome di chi mancava, invece di un crash obscuro dentro il modulo.
 pub fn missing_stub(dll: String, name: ImportName) -> usize {
     let what = format!("{dll}!{}", name.describe());
-    eprintln!("[os-pe-loader] import non implementato: {what} (abort alla prima chiamata)");
+    eprintln!("[os-pe-loader] unimplemented import: {what} (abort on first call)");
     let index = {
         let mut m = MISSING.lock().unwrap();
         m.push(what);
@@ -49,7 +49,7 @@ fn make_thunk(index: usize, target: usize) -> usize {
         let p = unsafe {
             libc::mmap(std::ptr::null_mut(), 0x1000, libc::PROT_READ | libc::PROT_WRITE, libc::MAP_PRIVATE | libc::MAP_ANONYMOUS, -1, 0)
         };
-        assert_ne!(p, libc::MAP_FAILED, "mmap del trampolino");
+        assert_ne!(p, libc::MAP_FAILED, "trampoline mmap");
         *page = (p as usize, 0);
     }
     let at = page.0 + page.1;
@@ -70,7 +70,7 @@ fn make_thunk(index: usize, target: usize) -> usize {
 
 unsafe extern "win64" fn missing_handler(index: usize) -> ! {
     let what = MISSING.lock().unwrap().get(index).cloned().unwrap_or_else(|| "sconosciuto".into());
-    eprintln!("[os-pe-loader] chiamata a un'API non implementata: {what}");
+    eprintln!("[os-pe-loader] call to an unimplemented API: {what}");
     std::process::abort();
 }
 

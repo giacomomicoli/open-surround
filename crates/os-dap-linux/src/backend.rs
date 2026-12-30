@@ -85,7 +85,7 @@ unsafe fn vslot<F: Copy>(obj: *mut c_void, slot: usize) -> F {
 
 fn check(hr: i32, what: &str) -> Result<()> {
     if hr < 0 {
-        bail!("{what} fallita: HRESULT {hr:#010x}");
+        bail!("{what} failed: HRESULT {hr:#010x}");
     }
     Ok(())
 }
@@ -110,12 +110,12 @@ impl Backend for LinuxBackend {
         }
         os_pe_loader::install_thread();
 
-        let image = Image::load(setup.dll).with_context(|| format!("caricamento {}", setup.dll.display()))?;
+        let image = Image::load(setup.dll).with_context(|| format!("loading {}", setup.dll.display()))?;
         let endpoint = com::make_endpoint(setup);
 
         let get_factory_addr = image
             .export("DllGetActivationFactory")
-            .ok_or_else(|| anyhow::anyhow!("DllGetActivationFactory non esportata"))?;
+            .ok_or_else(|| anyhow::anyhow!("DllGetActivationFactory not exported"))?;
         let get_factory: FnDllGetActivationFactory = unsafe { std::mem::transmute(get_factory_addr) };
 
         let class_name = HStringRef::new("Dolby.DolbyAudioProcessingModule");
@@ -183,7 +183,7 @@ impl Backend for LinuxBackend {
         let mut fx_context = None;
         unsafe {
             let module_qi: unsafe extern "win64" fn(*mut c_void, *const u8, *mut *mut c_void) -> i32 = vslot(module, 0);
-            check(module_qi(module, guid_bytes(IID_DAP_NOTIFICATIONS).as_ptr(), &mut notifications), "QueryInterface(notifiche)")?;
+            check(module_qi(module, guid_bytes(IID_DAP_NOTIFICATIONS).as_ptr(), &mut notifications), "QueryInterface(notifications)")?;
             let get_info: unsafe extern "win64" fn(*mut c_void, *mut *mut ApoNotificationDescriptor, *mut u32) -> i32 = vslot(notifications, 3);
             let mut list: *mut ApoNotificationDescriptor = std::ptr::null_mut();
             let mut count = 0u32;
@@ -193,9 +193,9 @@ impl Backend for LinuxBackend {
                 let d = *list.add(i);
                 if setup.verbose {
                     eprintln!(
-                        "[notifiche] registrazione {i}: tipo {}, dispositivo {}, contesto {{{:?}}}",
+                        "[notifications] registration {i}: type {}, device {}, context {{{:?}}}",
                         d.kind,
-                        if d.device == endpoint.device { "il nostro" } else if d.device == 0 { "nessuno" } else { "altro" },
+                        if d.device == endpoint.device { "ours" } else if d.device == 0 { "none" } else { "other" },
                         os_dap_core::Guid(os_pe_loader::shims::com::guid_from_bytes(&d.context))
                     );
                 }
@@ -206,7 +206,7 @@ impl Backend for LinuxBackend {
         }
 
         eprintln!(
-            "modulo DAP caricato con il loader PE: base {:#x}, {} export",
+            "DAP module loaded with the PE loader: base {:#x}, {} exports",
             image.base,
             image.export_count()
         );
@@ -231,7 +231,7 @@ impl Backend for LinuxBackend {
 
     fn change_properties(&mut self, values: &[(PropKey, Value)], notify: &[PropKey]) -> Result<()> {
         let Some(context) = self.fx_context else {
-            bail!("il modulo non si è registrato per le notifiche del property store FX");
+            bail!("the module did not register for FX property store notifications");
         };
         os_pe_loader::install_thread();
         self._endpoint.set_user_values(values);
@@ -258,7 +258,7 @@ impl Backend for LinuxBackend {
             let configure: unsafe extern "win64" fn(*mut c_void, *const u32, u32, *const u16) -> i32 = vslot(self.module, 4);
             check(
                 configure(self.module, cfg.as_ptr(), std::mem::size_of_val(cfg) as u32, std::ptr::null()),
-                "IDAPModule2::ConfigureEncoder (riconfigurazione)",
+                "IDAPModule2::ConfigureEncoder (reconfiguration)",
             )
         }
     }

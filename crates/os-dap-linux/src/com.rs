@@ -163,7 +163,7 @@ unsafe extern "win64" fn ps_get_value(this: *mut c_void, key: *const u8, pv: *mu
     let pid = unsafe { *(key.add(16) as *const u32) };
     match s.values().get(&(fmtid, pid)) {
         Some(v) => {
-            trace!("{}: GetValue {} -> presente", s.name, key_str(fmtid, pid));
+            trace!("{}: GetValue {} -> present", s.name, key_str(fmtid, pid));
             unsafe { write_propvariant(pv, v) };
         }
         None => {
@@ -179,7 +179,7 @@ unsafe extern "win64" fn ps_set_value(this: *mut c_void, key: *const u8, _pv: *c
     if !key.is_null() {
         let fmtid = iid_from_bytes(unsafe { &*(key as *const [u8; 16]) });
         let pid = unsafe { *(key.add(16) as *const u32) };
-        trace!("{}: SetValue {} ignorato", s.name, key_str(fmtid, pid));
+        trace!("{}: SetValue {} ignored", s.name, key_str(fmtid, pid));
     }
     S_OK
 }

@@ -62,7 +62,7 @@ pub trait Backend: Sized {
     /// il modulo allo stato appena configurato (filtri, leveler e smoothing azzerati), come
     /// un'istanza nuova (fase 4, doc sez. 12.13). Serve solo al tempo reale.
     fn reconfigure(&mut self) -> Result<()> {
-        anyhow::bail!("riconfigurazione del modulo non implementata da questo backend")
+        anyhow::bail!("module reconfiguration not implemented by this backend")
     }
 
     /// Cambio di profilo a caldo, come su Windows (doc sez. 12.13, W8): i `values` sostituiscono
@@ -71,7 +71,7 @@ pub trait Backend: Sized {
     /// nell'ordine dato. Nessun ConfigureEncoder: il modulo decide da sé cosa riapplicare.
     fn change_properties(&mut self, values: &[(PropKey, Value)], notify: &[PropKey]) -> Result<()> {
         let _ = (values, notify);
-        anyhow::bail!("cambio di profilo a caldo non implementato da questo backend")
+        anyhow::bail!("live profile change not implemented by this backend")
     }
 }
 

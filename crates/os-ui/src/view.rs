@@ -9,7 +9,7 @@ use os_profiles::outputs::{Choice, Listing, Output, Routing};
 use os_profiles::settings::Kind;
 
 /// Nomi dei profili come nell'app, nell'ordine di [`Kind::ALL`].
-pub const PROFILE_NAMES: [&str; 7] = ["Gaming", "Film", "Musica", "Voce", "Personalizzato 1", "Personalizzato 2", "Personalizzato 3"];
+pub const PROFILE_NAMES: [&str; 7] = ["Gaming", "Movie", "Music", "Voice", "Custom 1", "Custom 2", "Custom 3"];
 
 /// Preset IEQ nell'ordine in cui l'app li mostra (indice dei pulsanti).
 pub const IEQ_ORDER: [Ieq; 4] = [Ieq::Detailed, Ieq::Balanced, Ieq::Warm, Ieq::Off];
@@ -46,7 +46,7 @@ pub struct OutputLine {
     pub name: String,
     pub description: String,
     pub chosen: bool,
-    /// Su Linux "non connesso" per un dispositivo scelto che il nodo non vede, vuota se il nodo
+    /// Su Linux "not connected" per un dispositivo scelto che il nodo non vede, vuota se il nodo
     /// non ha risposto (non si sa); su Windows lo stato della copia ([`copy_lines`]).
     pub note: String,
 }
@@ -61,7 +61,7 @@ pub fn output_lines(saved: &Choice, listing: Option<&Listing>) -> Vec<OutputLine
     Listing::new(saved, &present)
         .devices
         .into_iter()
-        .map(|e| OutputLine { note: if !e.present && listing.is_some() { "non connesso".into() } else { String::new() }, name: e.name, description: e.description, chosen: e.chosen })
+        .map(|e| OutputLine { note: if !e.present && listing.is_some() { "not connected".into() } else { String::new() }, name: e.name, description: e.description, chosen: e.chosen })
         .collect()
 }
 
@@ -87,17 +87,17 @@ pub fn copy_lines(saved: &Choice, present: &[Device], main_id: Option<&str>, sta
         l.note = if !l.chosen {
             String::new()
         } else if Some(l.name.as_str()) == main_id {
-            "è l'uscita predefinita: suona già".into()
+            "default output: already playing".into()
         } else if !is_present {
-            "non connesso".into()
+            "not connected".into()
         } else {
             match status.and_then(|s| s.devices.iter().find(|d| d.id == l.name)) {
                 Some(d) => match d.state {
-                    State::Active => "copia attiva".into(),
-                    State::Retrying if d.message.is_empty() => "in errore, riprovo".into(),
-                    State::Retrying => format!("in errore, riprovo ({})", d.message),
-                    State::Absent => "non connesso".into(),
-                    State::Main => "è l'uscita predefinita: suona già".into(),
+                    State::Active => "copying".into(),
+                    State::Retrying if d.message.is_empty() => "error, retrying".into(),
+                    State::Retrying => format!("error, retrying ({})", d.message),
+                    State::Absent => "not connected".into(),
+                    State::Main => "default output: already playing".into(),
                 },
                 None => String::new(),
             }
@@ -111,9 +111,9 @@ pub fn copy_lines(saved: &Choice, present: &[Device], main_id: Option<&str>, sta
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn copies_summary(saved: &Choice) -> String {
     match saved.devices() {
-        [] => "Solo il principale".to_string(),
+        [] => "Main output only".to_string(),
         [one] => format!("+ {}", one.description),
-        many => format!("+ {} dispositivi", many.len()),
+        many => format!("+ {} devices", many.len()),
     }
 }
 
@@ -125,24 +125,24 @@ pub fn copies_status(saved: &Choice, status: Option<&Status>, now_unix: u64, pro
         return (false, problem.to_string());
     }
     if saved.devices().is_empty() {
-        return (true, "Nessuna copia: suona solo l'uscita predefinita di Windows".to_string());
+        return (true, "No copies: only the Windows default output plays".to_string());
     }
     let Some(s) = status.filter(|s| s.is_fresh(now_unix)) else {
-        return (false, "Il processo delle copie non è in esecuzione".to_string());
+        return (false, "The copy process is not running".to_string());
     };
     if !s.error.is_empty() {
-        return (false, format!("Copie ferme: {}", s.error));
+        return (false, format!("Copies stopped: {}", s.error));
     }
     let active = s.devices.iter().filter(|d| d.state == State::Active).count();
     let retrying = s.devices.iter().filter(|d| d.state == State::Retrying).count();
-    let main = s.main.as_ref().map_or("nessuna uscita predefinita".to_string(), |m| m.name.clone());
+    let main = s.main.as_ref().map_or("no default output".to_string(), |m| m.name.clone());
     let mut text = match active {
-        0 => format!("Nessuna copia attiva · principale: {main}"),
-        1 => format!("1 copia attiva · principale: {main}"),
-        n => format!("{n} copie attive · principale: {main}"),
+        0 => format!("No active copies · main: {main}"),
+        1 => format!("1 active copy · main: {main}"),
+        n => format!("{n} active copies · main: {main}"),
     };
     if retrying > 0 {
-        text += &format!(" · {retrying} in errore");
+        text += &format!(" · {retrying} failing");
     }
     (retrying == 0 && s.main.is_some(), text)
 }
@@ -151,9 +151,9 @@ pub fn copies_status(saved: &Choice, status: Option<&Status>, now_unix: u64, pro
 #[cfg_attr(windows, allow(dead_code))]
 pub fn outputs_summary(saved: &Choice) -> String {
     match saved.routing() {
-        Routing::Auto => "Automatica".to_string(),
+        Routing::Auto => "Automatic".to_string(),
         Routing::Single(d) => d.description.clone(),
-        Routing::Combined { devices, .. } => format!("{} dispositivi insieme", devices.len()),
+        Routing::Combined { devices, .. } => format!("{} devices together", devices.len()),
     }
 }
 
@@ -211,14 +211,14 @@ mod tests {
         let buds = Output::new("bluez_output.AA_BB_CC_DD_EE_FF.1", "Auricolari");
         let spdif = Output::new("alsa_output.pci-0000_00_1f.3.iec958-stereo", "S/PDIF");
         let saved = Choice::new(vec![hdmi.clone(), buds.clone()], true).unwrap();
-        assert_eq!(outputs_summary(&Choice::default()), "Automatica");
+        assert_eq!(outputs_summary(&Choice::default()), "Automatic");
         assert_eq!(outputs_summary(&Choice::new(vec![buds.clone()], true).unwrap()), "Auricolari");
-        assert_eq!(outputs_summary(&saved), "2 dispositivi insieme");
-        // Il nodo vede il monitor e l'S/PDIF, non gli auricolari: restano, "non connesso".
+        assert_eq!(outputs_summary(&saved), "2 devices together");
+        // Il nodo vede il monitor e l'S/PDIF, non gli auricolari: restano, "not connected".
         let node = Listing::new(&Choice::default(), &[hdmi.clone(), spdif.clone()]);
         let lines = output_lines(&saved, Some(&node));
         let show: Vec<(&str, bool, &str)> = lines.iter().map(|l| (l.description.as_str(), l.chosen, l.note.as_str())).collect();
-        assert_eq!(show, [("Auricolari", true, "non connesso"), ("Monitor", true, ""), ("S/PDIF", false, "")]);
+        assert_eq!(show, [("Auricolari", true, "not connected"), ("Monitor", true, ""), ("S/PDIF", false, "")]);
         // Senza risposta del nodo: solo i dispositivi scelti, senza dire se ci sono.
         let lines = output_lines(&saved, None);
         let show: Vec<(&str, &str)> = lines.iter().map(|l| (l.description.as_str(), l.note.as_str())).collect();
@@ -235,15 +235,15 @@ mod tests {
         let present = [cuffie.clone(), ottica.clone(), monitor.clone()];
         let buds = Output::new(id("d"), "Auricolari");
         let saved = Choice::new(vec![Output::new(&ottica.id, "Uscita ottica"), buds.clone()], true).unwrap();
-        assert_eq!(copies_summary(&Choice::default()), "Solo il principale");
+        assert_eq!(copies_summary(&Choice::default()), "Main output only");
         assert_eq!(copies_summary(&Choice::new(vec![buds.clone()], true).unwrap()), "+ Auricolari");
-        assert_eq!(copies_summary(&saved), "+ 2 dispositivi");
+        assert_eq!(copies_summary(&saved), "+ 2 devices");
 
-        // Senza stato del processo: niente note sui presenti, l'assente "non connesso", il
+        // Senza stato del processo: niente note sui presenti, l'assente "not connected", il
         // principale (non scelto) non c'è.
         let lines = copy_lines(&saved, &present, Some(&cuffie.id), None);
         let show: Vec<(&str, bool, &str)> = lines.iter().map(|l| (l.description.as_str(), l.chosen, l.note.as_str())).collect();
-        assert_eq!(show, [("Auricolari", true, "non connesso"), ("Monitor 2", false, ""), ("Uscita ottica", true, "")]);
+        assert_eq!(show, [("Auricolari", true, "not connected"), ("Monitor 2", false, ""), ("Uscita ottica", true, "")]);
 
         // Con lo stato: copia attiva, poi in errore.
         let mut st = Status {
@@ -254,15 +254,15 @@ mod tests {
             error: String::new(),
         };
         let lines = copy_lines(&saved, &present, Some(&cuffie.id), Some(&st));
-        assert_eq!(lines[2].note, "copia attiva");
-        assert_eq!(copies_status(&saved, Some(&st), 101, ""), (true, "1 copia attiva · principale: Cuffie".to_string()));
+        assert_eq!(lines[2].note, "copying");
+        assert_eq!(copies_status(&saved, Some(&st), 101, ""), (true, "1 active copy · main: Cuffie".to_string()));
         st.devices[0].state = State::Retrying;
         st.devices[0].message = "il dispositivo non è più disponibile".into();
         let lines = copy_lines(&saved, &present, Some(&cuffie.id), Some(&st));
-        assert_eq!(lines[2].note, "in errore, riprovo (il dispositivo non è più disponibile)");
+        assert_eq!(lines[2].note, "error, retrying (il dispositivo non è più disponibile)");
         assert!(!copies_status(&saved, Some(&st), 101, "").0);
         // Stato vecchio: il processo non c'è.
-        assert_eq!(copies_status(&saved, Some(&st), 200, ""), (false, "Il processo delle copie non è in esecuzione".to_string()));
+        assert_eq!(copies_status(&saved, Some(&st), 200, ""), (false, "The copy process is not running".to_string()));
         // Nessuna scelta: va bene così.
         assert!(copies_status(&Choice::default(), None, 0, "").0);
         // Un problema della finestra (processo non avviato) vince.
@@ -271,7 +271,7 @@ mod tests {
         // L'uscita ottica diventa il principale: resta nelle righe, scelta, con la nota.
         let lines = copy_lines(&saved, &present, Some(&ottica.id), None);
         let show: Vec<(&str, &str)> = lines.iter().map(|l| (l.description.as_str(), l.note.as_str())).collect();
-        assert_eq!(show, [("Auricolari", "non connesso"), ("Cuffie", ""), ("Monitor 2", ""), ("Uscita ottica", "è l'uscita predefinita: suona già")]);
+        assert_eq!(show, [("Auricolari", "not connected"), ("Cuffie", ""), ("Monitor 2", ""), ("Uscita ottica", "default output: already playing")]);
     }
 
     #[test]

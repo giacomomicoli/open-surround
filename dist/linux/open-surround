@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
-# open-surround — avvia nodo e finestra dal pacchetto precompilato, senza installare nulla
-# (doc 12.15, "Pacchetto precompilato"). Sta nella cartella del pacchetto, accanto a bin/.
+# open-surround — starts node and window from the prebuilt package, without installing anything
+# (doc 12.15). Lives in the package folder, next to bin/.
 #
-#   ./open-surround [--dll <file>] [--socket <path>] [--senza-finestra] [-- <opzioni di os-pipewire>]
+#   ./open-surround [--dll <file>] [--socket <path>] [--senza-finestra] [-- <os-pipewire options>]
 #
-#   --dll             DolbyAudioProcessing.dll (default: quello copiato nella cartella del pacchetto)
-#   --socket          socket di controllo (default $XDG_RUNTIME_DIR/open-surround/control.sock)
-#   --senza-finestra  solo il nodo, in primo piano, finché non lo si ferma con Ctrl-C
+#   --dll             DolbyAudioProcessing.dll (default: the one copied into the package folder)
+#   --socket          control socket (default $XDG_RUNTIME_DIR/open-surround/control.sock)
+#   --senza-finestra  node only, in the foreground, until Ctrl-C
 #
-# Se sul socket risponde già un nodo (il servizio installato con install.sh o un altro avvio) apre
-# solo la finestra. Altrimenti avvia il nodo con le stesse impostazioni della versione installata
-# (~/.config/open-surround/settings.json) e lo ferma quando si chiude la finestra.
+# If a node already answers on the socket, only the window opens. Otherwise it starts the node
+# with the installed version's settings and stops it when the window closes.
 
 set -euo pipefail
 HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
@@ -21,27 +20,27 @@ UI=1
 EXTRA=()
 while [ $# -gt 0 ]; do
     case "$1" in
-        --dll) DLL="${2:?manca il file di --dll}"; shift 2 ;;
-        --socket) SOCK="${2:?manca il path di --socket}"; shift 2 ;;
+        --dll) DLL="${2:?--dll needs a file}"; shift 2 ;;
+        --socket) SOCK="${2:?--socket needs a path}"; shift 2 ;;
         --senza-finestra) UI=0; shift ;;
         --) shift; EXTRA=("$@"); break ;;
         -h | --help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-        *) echo "opzione sconosciuta: $1 (vedi --help)" >&2; exit 2 ;;
+        *) echo "unknown option: $1 (see --help)" >&2; exit 2 ;;
     esac
 done
-[ -n "$SOCK" ] || SOCK="${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR non impostata}/open-surround/control.sock"
+[ -n "$SOCK" ] || SOCK="${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR not set}/open-surround/control.sock"
 [ -n "$DLL" ] || DLL="$HERE/DolbyAudioProcessing.dll"
 SETTINGS="${XDG_CONFIG_HOME:-$HOME/.config}/open-surround/settings.json"
 
 if "$BIN/os-ctl" --socket "$SOCK" stato > /dev/null 2>&1; then
-    echo "il nodo è già attivo su $SOCK: apro solo la finestra"
+    echo "the node is already running on $SOCK: opening only the window"
     [ "$UI" = 1 ] && exec "$BIN/os-ui" --socket "$SOCK"
     exit 0
 fi
 
 if [ ! -f "$DLL" ]; then
-    echo "manca il DLL: $DLL" >&2
-    echo "copia DolbyAudioProcessing.dll in $HERE oppure indicalo con --dll <file>" >&2
+    echo "DLL missing: $DLL" >&2
+    echo "copy DolbyAudioProcessing.dll into $HERE or pass it with --dll <file>" >&2
     exit 1
 fi
 

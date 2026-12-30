@@ -203,7 +203,7 @@ pub fn install() {
             *p.add(offsets::CLIENT_ID / 8) = std::process::id() as u64;
             *p.add(offsets::CLIENT_ID / 8 + 1) = libc::gettid() as u64;
             let rc = libc::syscall(libc::SYS_arch_prctl, ARCH_SET_GS, p as usize);
-            assert_eq!(rc, 0, "arch_prctl(ARCH_SET_GS) fallito");
+            assert_eq!(rc, 0, "arch_prctl(ARCH_SET_GS) failed");
         }
         *ctx = Some(ThreadCtx {
             teb,

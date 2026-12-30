@@ -25,12 +25,12 @@ impl Version {
         };
         let nums: Vec<&str> = core.split('.').collect();
         if nums.len() != 3 {
-            bail!("versione non valida: {s:?}");
+            bail!("invalid version: {s:?}");
         }
-        let n = |x: &str| x.parse::<u64>().with_context(|| format!("versione non valida: {s:?}"));
+        let n = |x: &str| x.parse::<u64>().with_context(|| format!("invalid version: {s:?}"));
         let v = Version { major: n(nums[0])?, minor: n(nums[1])?, patch: n(nums[2])?, pre };
         if v.pre.iter().any(String::is_empty) {
-            bail!("versione non valida: {s:?}");
+            bail!("invalid version: {s:?}");
         }
         Ok(v)
     }

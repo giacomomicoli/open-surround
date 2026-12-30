@@ -21,7 +21,7 @@ impl<'a> Reader<'a> {
 
     fn take(&mut self, n: usize, what: &str) -> Result<&'a [u8]> {
         if self.data.len() - self.pos < n {
-            bail!("{what}: servono {n} byte all'offset {}, ne restano {}", self.pos, self.data.len() - self.pos);
+            bail!("{what}: need {n} bytes at offset {}, {} left", self.pos, self.data.len() - self.pos);
         }
         let s = &self.data[self.pos..self.pos + n];
         self.pos += n;
@@ -42,14 +42,14 @@ impl<'a> Reader<'a> {
         match self.u8(name)? {
             0 => Ok(None),
             1 => Ok(Some(T::read(self, name)?)),
-            f => bail!("{name}: byte di presenza {f} all'offset {at} (atteso 0 o 1)"),
+            f => bail!("{name}: presence byte {f} at offset {at} (expected 0 or 1)"),
         }
     }
 
     /// Verifica che il valore sia stato letto fino all'ultimo byte.
     pub fn finish(&self) -> Result<()> {
         if self.pos != self.data.len() {
-            bail!("{} byte in più dopo l'ultimo campo (offset {})", self.data.len() - self.pos, self.pos);
+            bail!("{} extra bytes after the last field (offset {})", self.data.len() - self.pos, self.pos);
         }
         Ok(())
     }
@@ -83,7 +83,7 @@ impl Wire for bool {
         match r.u8(name)? {
             0 => Ok(false),
             1 => Ok(true),
-            v => bail!("{name}: bool con valore {v}"),
+            v => bail!("{name}: bool with value {v}"),
         }
     }
     fn write(&self, out: &mut Vec<u8>) {
@@ -125,7 +125,7 @@ impl<T: Wire> Wire for Vec<T> {
     fn read(r: &mut Reader, name: &str) -> Result<Self> {
         let n = r.i32(name)?;
         if n < 0 || n as usize > r.data.len() - r.pos {
-            bail!("{name}: conteggio {n} non valido");
+            bail!("{name}: invalid count {n}");
         }
         (0..n).map(|_| T::read(r, name)).collect()
     }
@@ -148,7 +148,7 @@ pub enum Unknown {}
 
 impl Wire for Unknown {
     fn read(r: &mut Reader, name: &str) -> Result<Self> {
-        bail!("{name}: campo di tipo ignoto presente all'offset {} (mai visto nelle catture)", r.pos - 1)
+        bail!("{name}: field of unknown type present at offset {} (never seen in captures)", r.pos - 1)
     }
     fn write(&self, _: &mut Vec<u8>) {
         match *self {}

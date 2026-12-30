@@ -18,7 +18,7 @@ pub const REG_HEADER: [u8; 8] = [0x41, 0, 0, 0, 1, 0, 0, 0];
 pub fn strip_header(data: &[u8]) -> Result<&[u8]> {
     match data.strip_prefix(&REG_HEADER) {
         Some(p) => Ok(p),
-        None => bail!("header del valore di registro inatteso: {:02x?}", &data[..data.len().min(8)]),
+        None => bail!("unexpected registry value header: {:02x?}", &data[..data.len().min(8)]),
     }
 }
 
@@ -168,7 +168,7 @@ impl Decoded {
             KEY_RUNTIME_DAHP | KEY_RUNTIME_DABS => Decoded::Runtime(DapVrRuntime::decode(payload)?),
             KEY_D5E60007 => Decoded::D5e60007(D5e60007::decode(payload)?),
             KEY_DAFM_PROFILE => Decoded::Profile(DafmProfile::decode(payload)?),
-            _ => bail!("chiave {key} sconosciuta"),
+            _ => bail!("unknown key {key}"),
         })
     }
 
@@ -224,8 +224,8 @@ impl DolbyContext {
             let mut it = values.iter().filter(|(k, _)| *k == key);
             match (it.next(), it.next()) {
                 (Some((_, v)), None) => Ok(v),
-                (None, _) => bail!("manca il valore {key}"),
-                _ => bail!("valore {key} ripetuto"),
+                (None, _) => bail!("missing value {key}"),
+                _ => bail!("repeated value {key}"),
             }
         };
         Ok(DolbyContext {
@@ -242,7 +242,7 @@ impl DolbyContext {
     /// (`<ep>-<pid>.bin`, `<ep>-<fmtid8>-<pid>.bin`, con l'header del registro).
     pub fn read_capture(dir: &Path, endpoint: &str) -> Result<DolbyContext> {
         let mut values = Vec::new();
-        for e in std::fs::read_dir(dir).with_context(|| format!("cartella {}", dir.display()))? {
+        for e in std::fs::read_dir(dir).with_context(|| format!("folder {}", dir.display()))? {
             let e = e?;
             let Some((ep, key)) = e.file_name().to_str().and_then(parse_capture_name) else { continue };
             if ep == endpoint.to_lowercase() {

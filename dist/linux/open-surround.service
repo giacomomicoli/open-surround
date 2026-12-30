@@ -4,7 +4,7 @@
 # Parte dal profilo attivo salvato da os-ui e riceve i cambi sul socket di controllo.
 
 [Unit]
-Description=open-surround: Dolby Atmos for Headphones su PipeWire
+Description=open-surround: Dolby Atmos for Headphones on PipeWire
 Documentation=https://github.com/giacomomicoli/open-surround
 After=pipewire.service wireplumber.service
 BindsTo=pipewire.service

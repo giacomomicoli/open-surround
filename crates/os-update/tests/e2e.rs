@@ -299,7 +299,7 @@ fn nodo_nuovo_che_non_parte_ripristino() {
     let (res, steps) = h.apply(&CONFIRM);
     let e = res.unwrap_err();
     assert_eq!(e.downcast_ref::<UpdateError>().map(UpdateError::exit_code), Some(6), "{e:#}");
-    assert!(format!("{e:#}").contains("versione 0.1.0"), "{e:#}");
+    assert!(format!("{e:#}").contains("version 0.1.0"), "{e:#}");
     assert_eq!(steps, (1..=8).collect::<Vec<_>>());
     h.untouched();
     assert_eq!(
@@ -340,7 +340,7 @@ fn rifiuti_prima_di_toccare_i_binari() {
     std::fs::remove_file(h.p().dll()).unwrap();
     let (res, steps) = h.apply(&CONFIRM);
     let e = res.unwrap_err();
-    assert!(e.to_string().contains("Scegli il DLL"), "{e}");
+    assert!(e.to_string().contains("Choose the DLL"), "{e}");
     assert_eq!(e.downcast_ref::<UpdateError>().unwrap().exit_code(), 3);
     assert_eq!(steps, [1, 2, 3, 4]);
     h.untouched();
@@ -352,14 +352,14 @@ fn rifiuti_prima_di_toccare_i_binari() {
     let other = keys();
     server.publish(NEW, &pkg, Some(sign(&other, &pkg, &name)));
     let (res, steps) = h.apply(&CONFIRM);
-    assert!(format!("{:#}", res.unwrap_err()).contains("firma non valida"));
+    assert!(format!("{:#}", res.unwrap_err()).contains("invalid signature"));
     assert_eq!(steps, [1, 2]);
     h.untouched();
 
     // senza .minisig
     server.publish(NEW, &pkg, None);
     let (res, _) = h.apply(&CONFIRM);
-    assert!(format!("{:#}", res.unwrap_err()).contains("firma mancante"));
+    assert!(format!("{:#}", res.unwrap_err()).contains("missing signature"));
     h.untouched();
 
     // la firma vera di un pacchetto, sotto la release di un'altra versione
@@ -367,7 +367,7 @@ fn rifiuti_prima_di_toccare_i_binari() {
     let sig_old = sign(&k, &old, &format!("{}.tar.gz", dir_name("0.1.5")));
     server.publish(NEW, &old, Some(sig_old));
     let (res, _) = h.apply(&CONFIRM);
-    assert!(format!("{:#}", res.unwrap_err()).contains("altro file"));
+    assert!(format!("{:#}", res.unwrap_err()).contains("another file"));
     h.untouched();
 
     // pacchetto con un link simbolico, firmato davvero

@@ -66,21 +66,21 @@ pub fn classify(raw: &Path, kind: Kind, prefix: &str) -> Result<Verdict> {
     let mut parts = Vec::new();
     for c in raw.components() {
         match c {
-            Component::Normal(p) => parts.push(p.to_str().with_context(|| format!("{shown}: nome non UTF-8"))?),
+            Component::Normal(p) => parts.push(p.to_str().with_context(|| format!("{shown}: non-UTF-8 name"))?),
             Component::CurDir => {}
-            Component::ParentDir => bail!("{shown}: percorso con «..», pacchetto rifiutato"),
-            Component::RootDir | Component::Prefix(_) => bail!("{shown}: percorso assoluto, pacchetto rifiutato"),
+            Component::ParentDir => bail!("{shown}: path with “..”, package rejected"),
+            Component::RootDir | Component::Prefix(_) => bail!("{shown}: absolute path, package rejected"),
         }
     }
     match kind {
-        Kind::Link => bail!("{shown}: link nel pacchetto, rifiutato"),
-        Kind::Other => bail!("{shown}: tipo di voce non ammesso, pacchetto rifiutato"),
+        Kind::Link => bail!("{shown}: link in the package, rejected"),
+        Kind::Other => bail!("{shown}: entry type not allowed, package rejected"),
         _ => {}
     }
     match parts.split_first() {
         Some((first, _)) if *first == prefix => {}
         None if kind == Kind::Dir => return Ok(Verdict::Skip),
-        _ => bail!("{shown}: fuori dalla cartella {prefix}/, pacchetto rifiutato"),
+        _ => bail!("{shown}: outside folder {prefix}/, package rejected"),
     }
     if kind == Kind::Dir {
         return Ok(Verdict::Skip);
@@ -95,8 +95,8 @@ pub fn extract(tar_gz: &[u8], prefix: &str, dest: &Path) -> Result<Vec<String>> 
     std::fs::create_dir_all(dest).with_context(|| dest.display().to_string())?;
     let mut ar = tar::Archive::new(flate2::read::GzDecoder::new(tar_gz));
     let mut seen = Vec::new();
-    for entry in ar.entries().context("archivio illeggibile")? {
-        let mut entry = entry.context("archivio illeggibile")?;
+    for entry in ar.entries().context("unreadable archive")? {
+        let mut entry = entry.context("unreadable archive")?;
         let t = entry.header().entry_type();
         let kind = if t.is_file() {
             Kind::File
@@ -109,26 +109,26 @@ pub fn extract(tar_gz: &[u8], prefix: &str, dest: &Path) -> Result<Vec<String>> 
         } else {
             Kind::Other
         };
-        let raw: PathBuf = entry.path().context("nome di voce illeggibile")?.into_owned();
+        let raw: PathBuf = entry.path().context("unreadable entry name")?.into_owned();
         let Verdict::Extract(i) = classify(&raw, kind, prefix)? else { continue };
         let spec = &ENTRIES[i];
         if seen.iter().any(|s| s == spec.path) {
-            bail!("{}: voce ripetuta, pacchetto rifiutato", raw.display());
+            bail!("{}: repeated entry, package rejected", raw.display());
         }
         if entry.size() > MAX_ENTRY {
-            bail!("{}: troppo grande", raw.display());
+            bail!("{}: too large", raw.display());
         }
         let out = dest.join(spec.path);
         std::fs::create_dir_all(out.parent().unwrap())?;
         let mut f = crate::paths::create_new(&out, spec.mode).with_context(|| out.display().to_string())?;
-        let n = std::io::copy(&mut (&mut entry).take(MAX_ENTRY), &mut f).with_context(|| format!("estrazione di {}", raw.display()))?;
+        let n = std::io::copy(&mut (&mut entry).take(MAX_ENTRY), &mut f).with_context(|| format!("extracting {}", raw.display()))?;
         if n != entry.size() {
-            bail!("{}: voce troncata", raw.display());
+            bail!("{}: truncated entry", raw.display());
         }
         seen.push(spec.path.to_string());
     }
     if let Some(m) = ENTRIES.iter().find(|e| e.required && !seen.iter().any(|s| s == e.path)) {
-        bail!("pacchetto incompleto: manca {prefix}/{}", m.path);
+        bail!("incomplete package: missing {prefix}/{}", m.path);
     }
     Ok(seen)
 }
@@ -163,7 +163,7 @@ pub(crate) mod tests {
     pub type Spec = (String, tar::EntryType, Vec<u8>);
 
     pub fn valid() -> Vec<Spec> {
-        ENTRIES.iter().filter(|e| e.required).map(|e| (format!("{PREFIX}/{}", e.path), tar::EntryType::Regular, format!("contenuto di {}", e.path).into_bytes())).collect()
+        ENTRIES.iter().filter(|e| e.required).map(|e| (format!("{PREFIX}/{}", e.path), tar::EntryType::Regular, format!("contents of {}", e.path).into_bytes())).collect()
     }
 
     fn build(v: &[Spec]) -> Vec<u8> {
@@ -182,7 +182,7 @@ pub(crate) mod tests {
         let f = |s: &str| classify(&p(s), Kind::File, PREFIX);
         assert_eq!(f(&format!("{PREFIX}/bin/os-ui")).unwrap(), Verdict::Extract(1));
         assert_eq!(f(&format!("./{PREFIX}/bin/os-update")).unwrap(), Verdict::Extract(4));
-        assert_eq!(f(&format!("{PREFIX}/LICENSE-MIT")).unwrap(), Verdict::Skip, "sconosciuta: saltata");
+        assert_eq!(f(&format!("{PREFIX}/LICENSE-MIT")).unwrap(), Verdict::Skip, "unknown: skipped");
         assert_eq!(f(&format!("{PREFIX}/bin/altro")).unwrap(), Verdict::Skip);
         assert_eq!(classify(&p(&format!("{PREFIX}/bin")), Kind::Dir, PREFIX).unwrap(), Verdict::Skip);
         assert_eq!(classify(&p("."), Kind::Dir, PREFIX).unwrap(), Verdict::Skip);
@@ -201,7 +201,7 @@ pub(crate) mod tests {
         let d = tmp("ok");
         let got = extract(&build(&v), PREFIX, &d).unwrap();
         assert_eq!(got.len(), 7);
-        assert_eq!(std::fs::read_to_string(d.join("bin/os-ui")).unwrap(), "contenuto di bin/os-ui");
+        assert_eq!(std::fs::read_to_string(d.join("bin/os-ui")).unwrap(), "contents of bin/os-ui");
         assert!(!d.join("LICENSE-MIT").exists());
         #[cfg(unix)]
         {

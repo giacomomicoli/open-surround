@@ -51,9 +51,9 @@ pub fn check(path: &Path) -> Result<DllState> {
 /// Testo per chi deve copiare il DLL a mano.
 pub fn missing_message(dest: &Path) -> String {
     format!(
-        "Manca il modulo di Dolby: {}. Copia lì DolbyAudioProcessing.dll dalla tua installazione di Dolby Access su Windows \
-         (C:\\Program Files\\WindowsApps\\DolbyLaboratories.DolbyAccess_…\\…, vedi «Getting the DLL» nel README), \
-         oppure sceglilo dalla finestra con «Scegli il DLL…».",
+        "Dolby's module is missing: {}. Copy DolbyAudioProcessing.dll there from your Dolby Access install on Windows \
+         (C:\\Program Files\\WindowsApps\\DolbyLaboratories.DolbyAccess_…\\…, see “Getting the DLL” in the README), \
+         or pick it in the window with “Choose the DLL…”.",
         dest.display()
     )
 }
@@ -63,7 +63,7 @@ pub fn missing_message(dest: &Path) -> String {
 pub fn install_copy(src: &Path, dest: &Path) -> Result<DllState> {
     let data = std::fs::read(src).with_context(|| src.display().to_string())?;
     if data.len() < 0x40 || &data[..2] != b"MZ" {
-        bail!("{}: non è un DLL di Windows", src.display());
+        bail!("{}: not a Windows DLL", src.display());
     }
     crate::paths::write_atomic(dest, &data, 0o644)?;
     Ok(classify_hash(&sha256_hex(&data)))
@@ -81,7 +81,7 @@ mod tests {
         let dll = d.join("DolbyAudioProcessing.dll");
         // assente
         assert_eq!(check(&dll).unwrap(), DllState::Mancante);
-        assert!(missing_message(&dll).contains("Scegli il DLL"));
+        assert!(missing_message(&dll).contains("Choose the DLL"));
         // presente, sconosciuto
         let mut fake = b"MZ".to_vec();
         fake.resize(0x100, 0);

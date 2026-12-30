@@ -34,7 +34,7 @@ pub struct Release {
 
 impl Release {
     pub fn parse(json: &str) -> Result<Release> {
-        serde_json::from_str(json).context("risposta di GitHub non riconosciuta")
+        serde_json::from_str(json).context("unrecognized GitHub response")
     }
 
     /// La versione del tag, senza `v`.
@@ -87,9 +87,9 @@ impl Http {
             Ok(b) => b,
             // GitHub risponde 404 anche per un repository privato (la richiesta è anonima).
             Err(e) if matches!(e.downcast_ref::<ureq::Error>(), Some(ureq::Error::StatusCode(404))) => {
-                bail!("nessuna release pubblica su GitHub (repository privato o senza release): {api_url}")
+                bail!("no public release on GitHub (private repository or no releases): {api_url}")
             }
-            Err(e) => return Err(e.context("controllo dell'ultima release")),
+            Err(e) => return Err(e.context("checking the latest release")),
         };
         Release::parse(&String::from_utf8_lossy(&body))
     }

@@ -78,7 +78,7 @@ impl Config {
             if let Some(s) = var("OS_UPDATE_SYSTEMCTL") {
                 c.systemctl = s.into();
             }
-            eprintln!("os-update: build di prova (prova-locale): {} , systemctl {}", c.api_url, c.systemctl.display());
+            eprintln!("os-update: test build (prova-locale): {} , systemctl {}", c.api_url, c.systemctl.display());
         }
         Ok(c)
     }
@@ -114,11 +114,11 @@ impl std::fmt::Display for UpdateError {
             UpdateError::DllMancante(p) => write!(f, "{}", dll::missing_message(p)),
             UpdateError::DllNonVerificato(h) => write!(
                 f,
-                "Il DLL installato ha una versione non verificata (SHA-256 {h}): open-surround è verificato con DAP 7.3.7. \
-                 Per aggiornare comunque serve la conferma (os-update apply --dll-non-verificato)."
+                "The installed DLL is an unverified version (SHA-256 {h}): open-surround is verified with DAP 7.3.7. \
+                 Updating anyway needs confirmation (os-update apply --dll-non-verificato)."
             ),
-            UpdateError::NonDaRelease(s) => write!(f, "Installazione {s}: l'aggiornamento dalla finestra c'è solo per le installazioni da una release ({})", github::RELEASES_PAGE),
-            UpdateError::Ripristinato(e) => write!(f, "Il nodo aggiornato non risponde ({e}): rimessa la versione di prima"),
+            UpdateError::NonDaRelease(s) => write!(f, "Installation {s}: updating from the window works only for installs from a release ({})", github::RELEASES_PAGE),
+            UpdateError::Ripristinato(e) => write!(f, "The updated node does not respond ({e}): previous version restored"),
         }
     }
 }
@@ -177,8 +177,8 @@ pub fn apply(cfg: &Config, opts: &ApplyOptions, progress: &mut dyn FnMut(u32, &s
     let p = &cfg.paths;
     let installed = match Installed::load(&p.installed())? {
         Some(i) if i.is_release() => i,
-        Some(i) => return Err(UpdateError::NonDaRelease(format!("dal {}", i.source)).into()),
-        None => return Err(UpdateError::NonDaRelease("senza installed.json".into()).into()),
+        Some(i) => return Err(UpdateError::NonDaRelease(format!("from {}", i.source)).into()),
+        None => return Err(UpdateError::NonDaRelease("without installed.json".into()).into()),
     };
     let http = Http::new(cfg.allow_http);
     let release = http.latest(&cfg.api_url)?;
@@ -190,7 +190,7 @@ pub fn apply(cfg: &Config, opts: &ApplyOptions, progress: &mut dyn FnMut(u32, &s
 
     // 1. download
     let name = github::package_name(&version);
-    progress(1, &format!("Scarico {name}"));
+    progress(1, &format!("Downloading {name}"));
     let cache = p.cache();
     let dl = cache.join("download");
     std::fs::create_dir_all(&dl).with_context(|| dl.display().to_string())?;
@@ -200,30 +200,30 @@ pub fn apply(cfg: &Config, opts: &ApplyOptions, progress: &mut dyn FnMut(u32, &s
         std::fs::write(dl.join(asset_name), &data).with_context(|| dl.join(asset_name).display().to_string())?;
         Ok(Some(data))
     };
-    let package = fetch(&name, github::MAX_PACKAGE)?.with_context(|| format!("la release {} non ha {name}", release.tag_name))?;
-    let sha = fetch(&format!("{name}.sha256"), 4096)?.with_context(|| format!("la release {} non ha {name}.sha256", release.tag_name))?;
+    let package = fetch(&name, github::MAX_PACKAGE)?.with_context(|| format!("release {} has no {name}", release.tag_name))?;
+    let sha = fetch(&format!("{name}.sha256"), 4096)?.with_context(|| format!("release {} has no {name}.sha256", release.tag_name))?;
     let sig = fetch(&format!("{name}.minisig"), 4096)?;
 
     // 2. firma, poi SHA-256
-    progress(2, "Verifico firma e SHA-256");
+    progress(2, "Verifying signature and SHA-256");
     sign::verify(&cfg.public_key, &package, sig.as_deref().map(String::from_utf8_lossy).as_deref(), &name)?;
     sign::verify_sha256(&package, &String::from_utf8_lossy(&sha), &name)?;
 
     // 3. estrazione
-    progress(3, "Estraggo il pacchetto");
+    progress(3, "Extracting the package");
     let staging = cache.join("estratto");
     remove_dir(&staging)?;
     archive::extract(&package, &github::package_dir(&version), &staging)?;
     let pkg_version: PackageVersion = match std::fs::read_to_string(staging.join("versione.json")) {
-        Ok(s) => serde_json::from_str(&s).context("versione.json del pacchetto")?,
+        Ok(s) => serde_json::from_str(&s).context("versione.json in the package")?,
         Err(_) => PackageVersion { version: version.clone(), commit: String::new() },
     };
     if pkg_version.version != version {
-        bail!("il pacchetto dice versione {}, la release {version}", pkg_version.version);
+        bail!("the package says version {}, the release {version}", pkg_version.version);
     }
 
     // 4. DLL
-    progress(4, "Controllo il DLL installato");
+    progress(4, "Checking the installed DLL");
     let dll_state = dll::check(&p.dll())?;
     match &dll_state {
         DllState::Mancante => return Err(UpdateError::DllMancante(p.dll()).into()),
@@ -232,7 +232,7 @@ pub fn apply(cfg: &Config, opts: &ApplyOptions, progress: &mut dyn FnMut(u32, &s
     }
 
     // 5. copia di sicurezza
-    progress(5, "Copia di sicurezza della versione installata");
+    progress(5, "Backing up the installed version");
     let targets = targets(p, &staging);
     let backup = cache.join("precedente");
     remove_dir(&backup)?;
@@ -241,7 +241,7 @@ pub fn apply(cfg: &Config, opts: &ApplyOptions, progress: &mut dyn FnMut(u32, &s
     for (i, (_, dst, _)) in targets.iter().enumerate() {
         let copy = backup.join(i.to_string());
         if dst.exists() {
-            std::fs::copy(dst, &copy).with_context(|| format!("copia di sicurezza di {}", dst.display()))?;
+            std::fs::copy(dst, &copy).with_context(|| format!("backup of {}", dst.display()))?;
             saved.push(Some(copy));
         } else {
             saved.push(None);
@@ -250,22 +250,22 @@ pub fn apply(cfg: &Config, opts: &ApplyOptions, progress: &mut dyn FnMut(u32, &s
     let was_active = systemctl(cfg, &["is-active", "--quiet", SERVICE]).unwrap_or(false);
 
     // 6. sostituzione
-    progress(6, "Sostituisco i programmi");
+    progress(6, "Replacing the programs");
     if let Err(e) = replace(&targets) {
         restore(&targets, &saved);
-        return Err(e.context("sostituzione dei programmi (rimessi quelli di prima)"));
+        return Err(e.context("replacing the programs (previous ones restored)"));
     }
 
     // 7. systemd
-    progress(7, if was_active { "Ricarico systemd e riavvio il servizio" } else { "Ricarico systemd (servizio non attivo: non lo riavvio)" });
+    progress(7, if was_active { "Reloading systemd and restarting the service" } else { "Reloading systemd (service inactive: not restarting it)" });
     systemctl(cfg, &["daemon-reload"])?;
     // 8. il nodo nuovo risponde
     if was_active {
         let started = systemctl(cfg, &["restart", SERVICE]);
-        progress(8, "Aspetto il nodo aggiornato");
+        progress(8, "Waiting for the updated node");
         let result = match started {
             Ok(true) => wait_node(cfg, &version),
-            Ok(false) => Err(anyhow::anyhow!("systemctl restart non riuscito")),
+            Ok(false) => Err(anyhow::anyhow!("systemctl restart failed")),
             Err(e) => Err(e),
         };
         if let Err(e) = result {
@@ -275,11 +275,11 @@ pub fn apply(cfg: &Config, opts: &ApplyOptions, progress: &mut dyn FnMut(u32, &s
             return Err(UpdateError::Ripristinato(format!("{e:#}")).into());
         }
     } else {
-        progress(8, "Servizio non attivo: niente da aspettare");
+        progress(8, "Service inactive: nothing to wait for");
     }
 
     // 9. installed.json
-    progress(9, "Aggiorno installed.json");
+    progress(9, "Updating installed.json");
     Installed { version: version.clone(), commit: pkg_version.commit, source: "release".into(), dll_sha256: dll_state.sha256().map(str::to_string) }.save(&p.installed())?;
     Ok(Some(version))
 }
@@ -307,7 +307,7 @@ fn restore(targets: &[(PathBuf, PathBuf, u32)], saved: &[Option<PathBuf>]) {
             None => std::fs::remove_file(dst).or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) }).map_err(Into::into),
         };
         if let Err(e) = r {
-            eprintln!("ripristino di {}: {e:#}", dst.display());
+            eprintln!("restoring {}: {e:#}", dst.display());
         }
     }
 }
@@ -329,17 +329,17 @@ fn systemctl(cfg: &Config, args: &[&str]) -> Result<bool> {
 fn wait_node(cfg: &Config, version: &str) -> Result<()> {
     use os_profiles::control::{field, send, Reply};
     let start = Instant::now();
-    let mut last = String::from("nessuna risposta");
+    let mut last = String::from("no reply");
     while start.elapsed() < cfg.restart_wait {
         match send(&cfg.socket, "stato") {
             Ok(Reply::Ok(s)) => match field(&s, "versione") {
                 Some(v) if v == version => return Ok(()),
-                v => last = format!("il nodo risponde con la versione {}", v.unwrap_or("non indicata")),
+                v => last = format!("the node replies with version {}", v.unwrap_or("not given")),
             },
-            Ok(Reply::Error(e)) => last = format!("il nodo risponde con un errore: {e}"),
+            Ok(Reply::Error(e)) => last = format!("the node replied with an error: {e}"),
             Err(e) => last = format!("{e:#}"),
         }
         std::thread::sleep(Duration::from_millis(250));
     }
-    bail!("{last} dopo {} s", cfg.restart_wait.as_secs())
+    bail!("{last} after {} s", cfg.restart_wait.as_secs())
 }

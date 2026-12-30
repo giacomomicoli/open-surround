@@ -15,14 +15,14 @@ pub const RELEASE_PUBLIC_KEY: &str = include_str!("../../../dist/linux/minisign.
 /// ha) e controlla che il commento fidato nomini `file`.
 pub fn verify(public_key: &str, data: &[u8], sig: Option<&str>, file: &str) -> Result<()> {
     let Some(sig) = sig else {
-        bail!("firma mancante: la release non ha {file}.minisig; aggiornamento rifiutato");
+        bail!("missing signature: the release has no {file}.minisig; update rejected");
     };
-    let pk = PublicKey::decode(public_key.trim()).or_else(|_| PublicKey::from_base64(public_key.trim())).map_err(|e| anyhow::anyhow!("chiave pubblica non valida: {e}"))?;
-    let sig = Signature::decode(sig).map_err(|e| anyhow::anyhow!("firma illeggibile: {e}"))?;
-    pk.verify(data, &sig, false).map_err(|e| anyhow::anyhow!("firma non valida per {file}: {e}"))?;
+    let pk = PublicKey::decode(public_key.trim()).or_else(|_| PublicKey::from_base64(public_key.trim())).map_err(|e| anyhow::anyhow!("invalid public key: {e}"))?;
+    let sig = Signature::decode(sig).map_err(|e| anyhow::anyhow!("unreadable signature: {e}"))?;
+    pk.verify(data, &sig, false).map_err(|e| anyhow::anyhow!("invalid signature for {file}: {e}"))?;
     let expected = format!("file:{file}");
     if !sig.trusted_comment().split_whitespace().any(|w| w == expected) {
-        bail!("la firma è valida ma per un altro file ({:?}, atteso {expected:?})", sig.trusted_comment());
+        bail!("the signature is valid but for another file ({:?}, expected {expected:?})", sig.trusted_comment());
     }
     Ok(())
 }
@@ -35,11 +35,11 @@ pub fn sha256_hex(data: &[u8]) -> String {
 
 /// Controlla `data` con il contenuto di un file `.sha256` (`<hash>  <nome>`, come sha256sum).
 pub fn verify_sha256(data: &[u8], sha_file: &str, file: &str) -> Result<()> {
-    let line = sha_file.lines().find(|l| l.split_whitespace().nth(1).map(|n| n.trim_start_matches('*')) == Some(file)).or_else(|| sha_file.lines().next()).context("file .sha256 vuoto")?;
-    let expected = line.split_whitespace().next().context("file .sha256 vuoto")?.to_ascii_lowercase();
+    let line = sha_file.lines().find(|l| l.split_whitespace().nth(1).map(|n| n.trim_start_matches('*')) == Some(file)).or_else(|| sha_file.lines().next()).context("empty .sha256 file")?;
+    let expected = line.split_whitespace().next().context("empty .sha256 file")?.to_ascii_lowercase();
     let got = sha256_hex(data);
     if got != expected {
-        bail!("SHA-256 di {file} diverso: {got}, atteso {expected}");
+        bail!("SHA-256 of {file} differs: {got}, expected {expected}");
     }
     Ok(())
 }
@@ -73,16 +73,16 @@ pub(crate) mod tests {
 
         // contenuto cambiato
         let e = verify(&pk, b"pacchetto!", Some(&sig), name).unwrap_err();
-        assert!(e.to_string().contains("firma non valida"), "{e}");
+        assert!(e.to_string().contains("invalid signature"), "{e}");
         // firmato da un'altra chiave
         let (pk2, _) = keypair();
         assert!(verify(&pk2, &data, Some(&sig), name).is_err());
         // la firma vera di un altro pacchetto (per esempio una versione vecchia)
         let e = verify(&pk, &data, Some(&sig), "open-surround-0.3.0-linux-x86_64.tar.gz").unwrap_err();
-        assert!(e.to_string().contains("altro file"), "{e}");
+        assert!(e.to_string().contains("another file"), "{e}");
         // firma mancante o illeggibile
         let e = verify(&pk, &data, None, name).unwrap_err();
-        assert!(e.to_string().contains("firma mancante"), "{e}");
+        assert!(e.to_string().contains("missing signature"), "{e}");
         assert!(verify(&pk, &data, Some("niente"), name).is_err());
         // la firma vera con il commento fidato cambiato
         let forged = sig.replace("file:open-surround-0.2.0", "file:open-surround-0.9.0");

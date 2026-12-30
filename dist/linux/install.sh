@@ -55,7 +55,7 @@ if [ "${1:-}" = --uninstall ]; then
     for t in "${TOOLS[@]}"; do rm -f "$BIN/$t"; done
     rm -f "$UNIT" "$DESKTOP" "$INSTALLED"
     systemctl --user daemon-reload
-    echo "tolto; restano le impostazioni (~/.config/open-surround) e il DLL ($DATA)"
+    echo "removed; settings (~/.config/open-surround) and the DLL ($DATA) are kept"
     exit 0
 fi
 
@@ -66,14 +66,14 @@ if [ -z "$DLL" ]; then
         DLL="$DEFAULT_DLL"
     elif [ -f "$DATA/DolbyAudioProcessing.dll" ]; then
         DLL="$DATA/DolbyAudioProcessing.dll"
-        echo "uso il DLL già installato: $DLL"
+        echo "using the already installed DLL: $DLL"
     else
-        echo "uso: $0 [DolbyAudioProcessing.dll] | --uninstall"
-        echo "manca il DLL: indicalo, oppure copialo in ${DEFAULT_DLL:-$DATA/DolbyAudioProcessing.dll}"
+        echo "usage: $0 [DolbyAudioProcessing.dll] | --uninstall"
+        echo "DLL missing: pass its path, or copy it to ${DEFAULT_DLL:-$DATA/DolbyAudioProcessing.dll}"
         exit 2
     fi
 fi
-[ -f "$DLL" ] || { echo "$DLL: non trovato"; exit 1; }
+[ -f "$DLL" ] || { echo "$DLL: not found"; exit 1; }
 
 [ "$SRC_BIN" != target/release ] || cargo build --release -p os-pipewire -p os-ui -p os-profiles -p os-update
 mkdir -p "$BIN" "$DATA" "$(dirname "$UNIT")" "$(dirname "$DESKTOP")"
@@ -87,7 +87,7 @@ printf '{\n  "version": "%s",\n  "commit": "%s",\n  "source": "%s",\n  "dll_sha2
 mv "$INSTALLED.nuovo" "$INSTALLED"
 systemctl --user daemon-reload
 
-echo "installato. Per avviare il nodo ora e a ogni accesso:"
+echo "installed. To start the node now and at every login:"
 echo "  systemctl --user enable --now open-surround"
-echo "poi rendere predefinito il sink open-surround-stereo (o open-surround-7.1) e aprire"
-echo "open-surround dal menu (os-ui)."
+echo "then make the open-surround-stereo (or open-surround-7.1) sink the default and open"
+echo "open-surround from the menu (os-ui)."

@@ -1,22 +1,17 @@
-//! os-pw-latency: misura nel grafo PipeWire la latenza del nodo os-pipewire (fase 4, doc sez.
-//! 12.13). Manda impulsi in un sink del nodo e li cerca sul monitor del sink su cui il nodo
-//! suona; la distanza si conta in frame sul clock del grafo (`clock.position` del driver, lo
-//! stesso per i due flussi), quindi non dipende da quando partono i processi.
+//! os-pw-latency: measures in the PipeWire graph the latency of the os-pipewire node (phase 4, doc
+//! 12.13). It sends impulses into a node sink and looks for them on the monitor of the sink the node
+//! plays on; the distance is counted in frames on the graph clock.
 //!
-//! Il valore misurato è quello che il nodo aggiunge nel grafo: ritardo del modulo (512 frame,
-//! il picco della risposta all'impulso) + latenza dell'adattatore + eventuali cicli in più del
-//! grafo, più un ciclo dello strumento stesso: con `--sink` e `--monitor` sullo stesso null sink,
-//! senza nodo, misura un quantum (1024 frame il 4/11/2026). Non comprende il buffer del
-//! dispositivo, che PipeWire riporta a parte (pw-top). Va usato con un profilo senza leveler
-//! (Gaming performance): con il leveler i picchi di impulsi ravvicinati non sono affidabili.
+//! The measured value is what the node adds to the graph. It excludes the device buffer (see
+//! pw-top). Use it with a profile without leveler (Gaming performance).
 //!
-//! Uso:
-//!   os-pw-latency [--sink <nodo>] [--monitor <sink>] [--count N] [--period-ms N] [--channels N]
-//!     --sink <nodo>      sink in cui suonare gli impulsi (default open-surround-7.1)
-//!     --monitor <sink>   sink di cui registrare il monitor: quello su cui suona l'uscita del nodo
-//!     --count N          impulsi (default 10)
-//!     --period-ms N      distanza fra gli impulsi (default 500)
-//!     --channels N       canali del flusso di prova, impulso sul primo (default 2)
+//! Usage:
+//!   os-pw-latency [--sink <node>] [--monitor <sink>] [--count N] [--period-ms N] [--channels N]
+//!     --sink <node>      sink to play the impulses in (default open-surround-7.1)
+//!     --monitor <sink>   sink whose monitor to record: the one the node output plays on
+//!     --count N          impulses (default 10)
+//!     --period-ms N      distance between impulses (default 500)
+//!     --channels N       test stream channels, impulse on the first (default 2)
 
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 mod imp {
@@ -57,7 +52,7 @@ mod imp {
         let mut a = Args { sink: "open-surround-7.1".into(), monitor: None, count: 10, period: 24_000, channels: 2 };
         let mut it = std::env::args().skip(1);
         while let Some(f) = it.next() {
-            let mut val = || it.next().with_context(|| format!("manca il valore di {f}"));
+            let mut val = || it.next().with_context(|| format!("missing value for {f}"));
             match f.as_str() {
                 "--sink" => a.sink = val()?,
                 "--monitor" => a.monitor = Some(val()?),
@@ -68,7 +63,7 @@ mod imp {
                     eprintln!("{}", include_str!("os-pw-latency.rs").lines().take_while(|l| l.starts_with("//!")).map(|l| l.trim_start_matches("//!")).collect::<Vec<_>>().join("\n"));
                     std::process::exit(0);
                 }
-                _ => bail!("opzione sconosciuta: {f}"),
+                _ => bail!("unknown option: {f}"),
             }
         }
         Ok(a)
@@ -230,7 +225,7 @@ mod imp {
 
         let st = state.lock().unwrap();
         if !st.done {
-            bail!("misura incompleta: {} impulsi mandati su {}, monitor senza dati? (--monitor)", st.sent.len(), args.count);
+            bail!("incomplete measurement: {} impulses sent of {}, monitor without data? (--monitor)", st.sent.len(), args.count);
         }
         let mut lat: Vec<i64> = Vec::new();
         for (s, (t, a)) in st.sent.iter().zip(&st.peaks) {
@@ -239,12 +234,12 @@ mod imp {
             }
         }
         if lat.is_empty() {
-            bail!("nessun impulso rilevato sul monitor");
+            bail!("no impulse detected on the monitor");
         }
         lat.sort();
         let ms = |f: i64| f as f64 * 1000.0 / RATE as f64;
         println!(
-            "impulsi rilevati {} su {}: latenza nel grafo {} frame ({:.2} ms), min {} max {}",
+            "impulses detected {} of {}: graph latency {} frames ({:.2} ms), min {} max {}",
             lat.len(),
             st.sent.len(),
             lat[lat.len() / 2],
@@ -263,6 +258,6 @@ fn main() -> anyhow::Result<()> {
 
 #[cfg(not(all(target_os = "linux", target_arch = "x86_64")))]
 fn main() {
-    eprintln!("os-pw-latency è per Linux x86-64");
+    eprintln!("os-pw-latency is for Linux x86-64");
     std::process::exit(1);
 }

@@ -20,10 +20,6 @@ test, the output matches what Windows produces to within floating-point rounding
 >   Access license.
 > - Linux on x86-64 with PipeWire. A prebuilt package is available; building from source is
 >   also possible.
-> - The settings window and the command-line messages are in Italian for now. The labels map
->   one to one to Dolby Access (Film = Movie, Musica = Music, Voce = Voice, Personalizzato =
->   Custom, Predefinito = Default, Elaborazione Dolby = Dolby processing); Uscita is the output
->   device page.
 > - This is a personal project, tested on one machine. It works well there, but expect rough
 >   edges.
 

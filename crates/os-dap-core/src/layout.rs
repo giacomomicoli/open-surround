@@ -58,7 +58,7 @@ pub mod bed {
 /// Controlla che `block_frames` sia accettato dal modulo: multiplo di 256 in [256, 2048].
 pub fn check_block_frames(block_frames: usize) -> Result<()> {
     if !(256..=2048).contains(&block_frames) || !block_frames.is_multiple_of(256) {
-        bail!("block_frames deve essere un multiplo di 256 in [256, 2048]");
+        bail!("block_frames must be a multiple of 256 in [256, 2048]");
     }
     Ok(())
 }
@@ -86,7 +86,7 @@ pub fn channel_map(channels: u16) -> Result<&'static [usize]> {
         6 => &[FL, FR, FC, LFE, SL, SR], // 5.1: posteriori come laterali, come Windows
         8 => &[FL, FR, FC, LFE, BL, BR, SL, SR],
         12 => &[FL, FR, FC, LFE, BL, BR, SL, SR, TFL, TFR, TBL, TBR],
-        n => bail!("{n} canali non supportati (1, 2, 6, 8, 12)"),
+        n => bail!("{n} channels not supported (1, 2, 6, 8, 12)"),
     })
 }
 
